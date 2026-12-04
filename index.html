@@ -1,26 +1,1067 @@
-const CACHE = 'ride-roulette-v3';
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Ride Roulette</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-self.addEventListener('install', e => {
-  self.skipWaiting();
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #273449;
+  --border: #334155;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #eab308;
+  --accent2: #facc15;
+  --blue: #0891b2;
+  --blue2: #06b6d4;
+  --left: #06b6d4;
+  --right: #eab308;
+  --straight: #e2e8f0;
+  --fib: #a78bfa;
+  --golden: #f59e0b;
+  --radius: 14px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+}
+
+.nav {
+  display: flex;
+  gap: 4px;
+  padding: 12px 16px;
+  background: var(--bg);
+  flex-shrink: 0;
+}
+
+.nav-btn {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.nav-btn.active {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.screen {
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0 16px 16px;
+}
+
+.screen.active { display: flex; }
+
+/* === SHARED COMPASS === */
+.compass-ring {
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+}
+
+.compass-ring.has-target {
+  border-color: var(--accent);
+  box-shadow: 0 0 30px rgba(234, 179, 8, 0.15);
+}
+
+.compass-ring.fib-active {
+  border-color: var(--fib);
+  box-shadow: 0 0 30px rgba(167, 139, 250, 0.2);
+}
+
+.compass-ring.golden-active {
+  border-color: var(--golden);
+  box-shadow: 0 0 30px rgba(245, 158, 11, 0.2);
+}
+
+.compass-arrow {
+  width: 4px;
+  height: 80px;
+  background: var(--accent);
+  border-radius: 2px;
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  transform-origin: bottom center;
+  transform: translateX(-50%) rotate(0deg);
+  transition: transform 0.5s ease-out;
+  display: none;
+}
+
+.compass-arrow::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-bottom: 12px solid var(--accent);
+}
+
+.compass-arrow.visible { display: block; }
+.compass-arrow.fib-color { background: var(--fib); }
+.compass-arrow.fib-color::after { border-bottom-color: var(--fib); }
+.compass-arrow.golden-color { background: var(--golden); }
+.compass-arrow.golden-color::after { border-bottom-color: var(--golden); }
+
+.compass-cardinal {
+  position: absolute;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text2);
+}
+.compass-cardinal.n { top: 10px; color: var(--accent); }
+.compass-cardinal.s { bottom: 10px; }
+.compass-cardinal.e { right: 10px; }
+.compass-cardinal.w { left: 10px; }
+
+.compass-center-text { text-align: center; z-index: 1; }
+
+.compass-distance {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.compass-unit {
+  font-size: 13px;
+  color: var(--text2);
+  margin-top: 4px;
+}
+
+.compass-idle {
+  font-size: 15px;
+  color: var(--text2);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.target-info {
+  text-align: center;
+  min-height: 36px;
+}
+
+.target-bearing {
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.target-coords {
+  font-size: 11px;
+  color: var(--text2);
+  opacity: 0.6;
+  margin-top: 3px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+
+/* Radius selector */
+.radius-selector {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.radius-btn {
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.radius-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(234, 179, 8, 0.1);
+}
+
+/* Buttons */
+.action-btn {
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+
+.action-btn:active { transform: scale(0.97); }
+.action-btn:disabled { opacity: 0.5; }
+.action-btn.locating { animation: pulse 1.5s infinite; }
+
+.btn-accent {
+  background: var(--accent);
+  color: var(--bg);
+  margin-top: 10px;
+}
+
+.btn-blue {
+  background: var(--blue);
+  color: #fff;
+}
+
+.btn-fib {
+  background: var(--fib);
+  color: var(--bg);
+  margin-top: 10px;
+}
+
+.btn-golden {
+  background: var(--golden);
+  color: var(--bg);
+  margin-top: 10px;
+}
+
+.maps-btn {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid var(--blue);
+  border-radius: var(--radius);
+  background: rgba(8, 145, 178, 0.1);
+  color: var(--blue2);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-top: 8px;
+  flex-shrink: 0;
+  display: none;
+}
+
+.maps-btn:active { background: rgba(8, 145, 178, 0.2); }
+.maps-btn.visible { display: block; }
+
+.gps-status {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text2);
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+/* Mode info */
+.mode-info {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text2);
+  padding: 8px;
+  background: var(--surface);
+  border-radius: 10px;
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.mode-info strong { color: var(--text); }
+
+.ride-count {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text2);
+  margin-top: 4px;
+}
+
+.ride-count strong { color: var(--accent); }
+
+/* Pattern canvas */
+.pattern-canvas-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  margin: 8px 0;
+}
+
+.pattern-canvas-wrap canvas {
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+/* Reset */
+.reset-btn {
+  background: none;
+  border: none;
+  color: var(--text2);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 6px;
+  margin-top: 4px;
+  text-align: center;
+  width: 100%;
+}
+
+/* === ROULETTE DISPLAY === */
+.roulette-display {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 0;
+}
+
+/* === DICE === */
+.dice-display {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 0;
+}
+
+.dice-result {
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  transition: all 0.3s;
+}
+
+.dice-result.result-left {
+  border-color: var(--left);
+  background: rgba(6, 182, 212, 0.08);
+  box-shadow: 0 0 25px rgba(6, 182, 212, 0.12);
+}
+
+.dice-result.result-right {
+  border-color: var(--right);
+  background: rgba(234, 179, 8, 0.08);
+  box-shadow: 0 0 25px rgba(234, 179, 8, 0.12);
+}
+
+.dice-result.result-straight {
+  border-color: var(--straight);
+  background: rgba(226, 232, 240, 0.05);
+  box-shadow: 0 0 25px rgba(226, 232, 240, 0.08);
+}
+
+.dice-arrow { font-size: 64px; line-height: 1; transition: all 0.3s; }
+.dice-label { font-size: 18px; font-weight: 700; letter-spacing: 2px; margin-top: 6px; }
+.dice-idle-text { font-size: 15px; color: var(--text2); }
+
+.dice-history {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 32px;
+  padding: 0 20px;
+}
+
+.dice-history-item {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  opacity: 0.6;
+}
+
+.dice-history-item:last-child { opacity: 1; }
+
+.dice-stats {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.dice-stat { display: flex; align-items: center; gap: 4px; }
+
+.dice-stat-dot { width: 8px; height: 8px; border-radius: 50%; }
+.dice-stat-dot.left { background: var(--left); }
+.dice-stat-dot.right { background: var(--right); }
+.dice-stat-dot.straight { background: var(--straight); }
+
+.dice-result.rolling .dice-arrow {
+  animation: spin 0.4s ease-out;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg) scale(0.8); opacity: 0.3; }
+  50% { transform: rotate(180deg) scale(1.2); }
+  100% { transform: rotate(360deg) scale(1); opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <button class="nav-btn active" data-screen="roulette">📍 RANDOM</button>
+  <button class="nav-btn" data-screen="fibonacci">🌀 SPIRAL</button>
+  <button class="nav-btn" data-screen="golden">🌻 GOLDEN</button>
+  <button class="nav-btn" data-screen="dice">🎲 DICE</button>
+</nav>
+
+<!-- RANDOM ROULETTE -->
+<div class="screen active" id="screen-roulette">
+  <div class="roulette-display">
+    <div class="compass-ring" id="r-compass">
+      <span class="compass-cardinal n">N</span>
+      <span class="compass-cardinal s">S</span>
+      <span class="compass-cardinal e">E</span>
+      <span class="compass-cardinal w">W</span>
+      <div class="compass-arrow" id="r-arrow"></div>
+      <div class="compass-center-text" id="r-text">
+        <div class="compass-idle">Set radius<br>and spin</div>
+      </div>
+    </div>
+    <div class="target-info" id="r-info"></div>
+    <div class="radius-selector" id="r-radius">
+      <button class="radius-btn" data-km="3">3 km</button>
+      <button class="radius-btn" data-km="5">5 km</button>
+      <button class="radius-btn active" data-km="10">10 km</button>
+      <button class="radius-btn" data-km="15">15 km</button>
+      <button class="radius-btn" data-km="20">20 km</button>
+      <button class="radius-btn" data-km="30">30 km</button>
+    </div>
+  </div>
+  <button class="action-btn btn-accent" id="r-spin">SPIN</button>
+  <button class="maps-btn" id="r-maps">📍 OPEN IN GOOGLE MAPS</button>
+  <div class="gps-status" id="r-gps">GPS ready</div>
+</div>
+
+<!-- FIBONACCI SPIRAL -->
+<div class="screen" id="screen-fibonacci">
+  <div class="roulette-display">
+    <div class="mode-info">
+      <strong>Fibonacci Spiral</strong><br>
+      Each ride follows a spiral outward from home. Points spread using the golden angle so you never repeat a direction.
+    </div>
+    <div class="pattern-canvas-wrap">
+      <canvas id="fib-canvas" width="200" height="200"></canvas>
+    </div>
+    <div class="compass-ring fib-active" id="f-compass">
+      <span class="compass-cardinal n">N</span>
+      <span class="compass-cardinal s">S</span>
+      <span class="compass-cardinal e">E</span>
+      <span class="compass-cardinal w">W</span>
+      <div class="compass-arrow fib-color" id="f-arrow"></div>
+      <div class="compass-center-text" id="f-text">
+        <div class="compass-idle">Tap next<br>to begin</div>
+      </div>
+    </div>
+    <div class="target-info" id="f-info"></div>
+    <div class="ride-count" id="f-count"></div>
+  </div>
+  <button class="action-btn btn-fib" id="f-spin">NEXT POINT</button>
+  <button class="maps-btn" id="f-maps">📍 OPEN IN GOOGLE MAPS</button>
+  <div class="gps-status" id="f-gps">GPS ready</div>
+  <button class="reset-btn" id="f-reset">Reset spiral</button>
+</div>
+
+<!-- GOLDEN RATIO -->
+<div class="screen" id="screen-golden">
+  <div class="roulette-display">
+    <div class="mode-info">
+      <strong>Golden Ratio Sectors</strong><br>
+      Divides the circle using the golden angle (137.5°). Maximum spread, no clustering. Like sunflower seeds.
+    </div>
+    <div class="pattern-canvas-wrap">
+      <canvas id="gold-canvas" width="200" height="200"></canvas>
+    </div>
+    <div class="compass-ring golden-active" id="g-compass">
+      <span class="compass-cardinal n">N</span>
+      <span class="compass-cardinal s">S</span>
+      <span class="compass-cardinal e">E</span>
+      <span class="compass-cardinal w">W</span>
+      <div class="compass-arrow golden-color" id="g-arrow"></div>
+      <div class="compass-center-text" id="g-text">
+        <div class="compass-idle">Tap next<br>to begin</div>
+      </div>
+    </div>
+    <div class="target-info" id="g-info"></div>
+    <div class="ride-count" id="g-count"></div>
+    <div class="radius-selector" id="g-radius">
+      <button class="radius-btn" data-km="5">5 km</button>
+      <button class="radius-btn active" data-km="10">10 km</button>
+      <button class="radius-btn" data-km="15">15 km</button>
+      <button class="radius-btn" data-km="20">20 km</button>
+    </div>
+  </div>
+  <button class="action-btn btn-golden" id="g-spin">NEXT SECTOR</button>
+  <button class="maps-btn" id="g-maps">📍 OPEN IN GOOGLE MAPS</button>
+  <div class="gps-status" id="g-gps">GPS ready</div>
+  <button class="reset-btn" id="g-reset">Reset sectors</button>
+</div>
+
+<!-- DICE -->
+<div class="screen" id="screen-dice">
+  <div class="dice-display">
+    <div class="dice-result" id="dice-result">
+      <div class="dice-idle-text">Tap to roll</div>
+    </div>
+    <div class="dice-history" id="dice-history"></div>
+    <div class="dice-stats" id="dice-stats"></div>
+  </div>
+  <button class="action-btn btn-blue" id="roll-btn">ROLL</button>
+  <button class="reset-btn" id="clear-btn">Clear history</button>
+</div>
+
+<script>
+// === NAV ===
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('screen-' + btn.dataset.screen).classList.add('active');
+  });
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.map(k => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+// === GEO UTILS ===
+function getLocation() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject('No GPS');
+    navigator.geolocation.getCurrentPosition(resolve, e => reject(e.message),
+      { enableHighAccuracy: true, timeout: 15000 });
+  });
+}
+
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371, dLat = (lat2-lat1)*Math.PI/180, dLng = (lng2-lng1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function calcBearing(lat1, lng1, lat2, lng2) {
+  const dLng = (lng2-lng1)*Math.PI/180;
+  const y = Math.sin(dLng)*Math.cos(lat2*Math.PI/180);
+  const x = Math.cos(lat1*Math.PI/180)*Math.sin(lat2*Math.PI/180) -
+    Math.sin(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.cos(dLng);
+  return ((Math.atan2(y,x)*180/Math.PI)+360)%360;
+}
+
+function bearingToCardinal(b) {
+  const d = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  return d[Math.round(b/22.5)%16];
+}
+
+function destPoint(lat, lng, bearing, distKm) {
+  const R = 6371, d = distKm/R;
+  const lat1 = lat*Math.PI/180, lng1 = lng*Math.PI/180, brng = bearing*Math.PI/180;
+  const lat2 = Math.asin(Math.sin(lat1)*Math.cos(d) + Math.cos(lat1)*Math.sin(d)*Math.cos(brng));
+  const lng2 = lng1 + Math.atan2(Math.sin(brng)*Math.sin(d)*Math.cos(lat1), Math.cos(d)-Math.sin(lat1)*Math.sin(lat2));
+  return { lat: lat2*180/Math.PI, lng: lng2*180/Math.PI };
+}
+
+// Water body check (simple bounding boxes for Manila Bay and Laguna Lake)
+function isInWater(lat, lng) {
+  // Manila Bay approximate bounds
+  if (lat >= 14.35 && lat <= 14.75 && lng >= 120.88 && lng <= 120.96) {
+    if (lng < 120.96 && lat < 14.65) return true;
+  }
+  // Laguna Lake approximate bounds
+  if (lat >= 14.2 && lat <= 14.58 && lng >= 121.05 && lng <= 121.35) {
+    const cLat = 14.39, cLng = 121.2, r = 0.15;
+    if (((lat-cLat)**2 + (lng-cLng)**2) < r*r) return true;
+  }
+  return false;
+}
+
+function randomPoint(lat, lng, radiusKm) {
+  for (let i = 0; i < 20; i++) {
+    const r = radiusKm / 111.32;
+    const u = Math.random(), v = Math.random();
+    const w = r * Math.sqrt(u);
+    const t = 2 * Math.PI * v;
+    const nLat = lat + w * Math.cos(t);
+    const nLng = lng + w * Math.sin(t) / Math.cos(lat * Math.PI / 180);
+    if (!isInWater(nLat, nLng)) return { lat: nLat, lng: nLng };
+  }
+  // Fallback
+  const r = radiusKm/111.32, w = r*Math.sqrt(Math.random()), t = 2*Math.PI*Math.random();
+  return { lat: lat + w*Math.cos(t), lng: lng + w*Math.sin(t)/Math.cos(lat*Math.PI/180) };
+}
+
+let deviceHeading = null;
+if (window.DeviceOrientationEvent) {
+  window.addEventListener('deviceorientation', e => {
+    if (e.alpha !== null) deviceHeading = e.alpha;
+  });
+}
+
+function startWatch(onUpdate) {
+  return navigator.geolocation.watchPosition(onUpdate, null, { enableHighAccuracy: true });
+}
+
+function openMaps(lat, lng) {
+  window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=bicycling`, '_blank');
+}
+
+function updateCompass(arrowEl, textEl, infoEl, userLat, userLng, tLat, tLng) {
+  const dist = haversine(userLat, userLng, tLat, tLng);
+  const bear = calcBearing(userLat, userLng, tLat, tLng);
+  let angle = bear;
+  if (deviceHeading !== null) angle = bear - deviceHeading;
+  arrowEl.style.transform = `translateX(-50%) rotate(${angle}deg)`;
+  if (dist < 0.1) {
+    textEl.innerHTML = `<div class="compass-distance">HERE</div><div class="compass-unit">You arrived!</div>`;
+    if (navigator.vibrate) navigator.vibrate([200,100,200]);
+  } else {
+    textEl.innerHTML = `<div class="compass-distance">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
+  }
+  infoEl.innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div>
+    <div class="target-coords">${tLat.toFixed(5)}, ${tLng.toFixed(5)}</div>`;
+}
+
+// ============================================================
+// RANDOM ROULETTE
+// ============================================================
+let rRadius = 10, rTarget = null, rWatch = null, rUser = null;
+
+document.querySelectorAll('#r-radius .radius-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#r-radius .radius-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    rRadius = parseInt(btn.dataset.km);
+  });
 });
 
-self.addEventListener('fetch', e => {
-  e.respondWith(
-    fetch(e.request).then(response => {
-      if (response.ok) {
-        const clone = response.clone();
-        caches.open(CACHE).then(c => c.put(e.request, clone));
-      }
-      return response;
-    }).catch(() => caches.match(e.request))
-  );
+document.getElementById('r-spin').addEventListener('click', async () => {
+  const btn = document.getElementById('r-spin');
+  btn.disabled = true; btn.textContent = 'LOCATING...'; btn.classList.add('locating');
+  document.getElementById('r-gps').textContent = 'Getting your location...';
+  try {
+    const pos = await getLocation();
+    rUser = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    rTarget = randomPoint(rUser.lat, rUser.lng, rRadius);
+    const dist = haversine(rUser.lat, rUser.lng, rTarget.lat, rTarget.lng);
+    const bear = calcBearing(rUser.lat, rUser.lng, rTarget.lat, rTarget.lng);
+
+    document.getElementById('r-compass').classList.add('has-target');
+    const arrow = document.getElementById('r-arrow');
+    arrow.classList.add('visible');
+    arrow.style.transform = `translateX(-50%) rotate(${bear}deg)`;
+    document.getElementById('r-text').innerHTML = `<div class="compass-distance">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
+    document.getElementById('r-info').innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div><div class="target-coords">${rTarget.lat.toFixed(5)}, ${rTarget.lng.toFixed(5)}</div>`;
+    document.getElementById('r-maps').classList.add('visible');
+    document.getElementById('r-gps').textContent = `Your location: ${rUser.lat.toFixed(4)}, ${rUser.lng.toFixed(4)}`;
+    btn.textContent = 'SPIN AGAIN';
+
+    if (rWatch) navigator.geolocation.clearWatch(rWatch);
+    rWatch = startWatch(p => {
+      rUser = { lat: p.coords.latitude, lng: p.coords.longitude };
+      updateCompass(document.getElementById('r-arrow'), document.getElementById('r-text'), document.getElementById('r-info'), rUser.lat, rUser.lng, rTarget.lat, rTarget.lng);
+    });
+    if (navigator.vibrate) navigator.vibrate(100);
+  } catch(e) {
+    document.getElementById('r-gps').textContent = 'GPS error: ' + e;
+    btn.textContent = 'RETRY';
+  }
+  btn.disabled = false; btn.classList.remove('locating');
 });
+
+document.getElementById('r-maps').addEventListener('click', () => { if (rTarget) openMaps(rTarget.lat, rTarget.lng); });
+
+// ============================================================
+// FIBONACCI SPIRAL
+// ============================================================
+const GOLDEN_ANGLE = 137.508; // degrees
+let fibState = JSON.parse(localStorage.getItem('fibState') || '{"step":0,"homeLat":null,"homeLng":null,"points":[]}');
+let fTarget = null, fWatch = null, fUser = null;
+
+function fibDistance(step) {
+  // Starts at 1km, grows with sqrt for a nice spiral
+  return 1 + Math.sqrt(step) * 1.5;
+}
+
+function fibPoint(homeLat, homeLng, step) {
+  const angle = step * GOLDEN_ANGLE;
+  const dist = fibDistance(step);
+  const p = destPoint(homeLat, homeLng, angle % 360, dist);
+  if (isInWater(p.lat, p.lng)) {
+    // Nudge angle slightly
+    const p2 = destPoint(homeLat, homeLng, (angle + 15) % 360, dist);
+    if (!isInWater(p2.lat, p2.lng)) return { ...p2, dist, angle: (angle+15)%360 };
+  }
+  return { ...p, dist, angle: angle % 360 };
+}
+
+function drawFibPattern(canvas, points, currentStep) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height, cx = w/2, cy = h/2;
+  ctx.clearRect(0, 0, w, h);
+
+  // Draw all points including future faded ones
+  const maxSteps = Math.max(currentStep + 8, 20);
+  for (let i = 0; i <= maxSteps; i++) {
+    const angle = (i * GOLDEN_ANGLE - 90) * Math.PI / 180;
+    const r = 8 + Math.sqrt(i) * 12;
+    const x = cx + r * Math.cos(angle);
+    const y = cy + r * Math.sin(angle);
+    if (x < 4 || x > w-4 || y < 4 || y > h-4) continue;
+
+    ctx.beginPath();
+    ctx.arc(x, y, i === currentStep ? 5 : 3, 0, Math.PI * 2);
+    if (i < currentStep) {
+      ctx.fillStyle = 'rgba(167, 139, 250, 0.5)';
+    } else if (i === currentStep) {
+      ctx.fillStyle = '#a78bfa';
+      ctx.shadowColor = '#a78bfa';
+      ctx.shadowBlur = 10;
+    } else {
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.15)';
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Center dot
+  ctx.beginPath();
+  ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(234, 179, 8, 0.6)';
+  ctx.fill();
+}
+
+function updateFibUI() {
+  const count = document.getElementById('f-count');
+  count.innerHTML = `Ride <strong>#${fibState.step + 1}</strong> · ${fibDistance(fibState.step).toFixed(1)} km out`;
+  drawFibPattern(document.getElementById('fib-canvas'), fibState.points, fibState.step);
+}
+
+updateFibUI();
+
+document.getElementById('f-spin').addEventListener('click', async () => {
+  const btn = document.getElementById('f-spin');
+  btn.disabled = true; btn.textContent = 'LOCATING...'; btn.classList.add('locating');
+  document.getElementById('f-gps').textContent = 'Getting your location...';
+  try {
+    const pos = await getLocation();
+    fUser = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+
+    if (!fibState.homeLat) {
+      fibState.homeLat = fUser.lat;
+      fibState.homeLng = fUser.lng;
+    }
+
+    const pt = fibPoint(fibState.homeLat, fibState.homeLng, fibState.step);
+    fTarget = { lat: pt.lat, lng: pt.lng };
+
+    const dist = haversine(fUser.lat, fUser.lng, fTarget.lat, fTarget.lng);
+    const bear = calcBearing(fUser.lat, fUser.lng, fTarget.lat, fTarget.lng);
+
+    document.getElementById('f-compass').classList.add('fib-active');
+    const arrow = document.getElementById('f-arrow');
+    arrow.classList.add('visible');
+    arrow.style.transform = `translateX(-50%) rotate(${bear}deg)`;
+    document.getElementById('f-text').innerHTML = `<div class="compass-distance" style="color:var(--fib)">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
+    document.getElementById('f-info').innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div><div class="target-coords">${fTarget.lat.toFixed(5)}, ${fTarget.lng.toFixed(5)}</div>`;
+    document.getElementById('f-maps').classList.add('visible');
+    document.getElementById('f-gps').textContent = `Home: ${fibState.homeLat.toFixed(4)}, ${fibState.homeLng.toFixed(4)}`;
+
+    fibState.points.push({ lat: fTarget.lat, lng: fTarget.lng });
+    fibState.step++;
+    localStorage.setItem('fibState', JSON.stringify(fibState));
+    updateFibUI();
+
+    btn.textContent = 'NEXT POINT';
+
+    if (fWatch) navigator.geolocation.clearWatch(fWatch);
+    fWatch = startWatch(p => {
+      fUser = { lat: p.coords.latitude, lng: p.coords.longitude };
+      updateCompass(document.getElementById('f-arrow'), document.getElementById('f-text'), document.getElementById('f-info'), fUser.lat, fUser.lng, fTarget.lat, fTarget.lng);
+      document.querySelector('#f-text .compass-distance').style.color = 'var(--fib)';
+    });
+    if (navigator.vibrate) navigator.vibrate(100);
+  } catch(e) {
+    document.getElementById('f-gps').textContent = 'GPS error: ' + e;
+    btn.textContent = 'RETRY';
+  }
+  btn.disabled = false; btn.classList.remove('locating');
+});
+
+document.getElementById('f-maps').addEventListener('click', () => { if (fTarget) openMaps(fTarget.lat, fTarget.lng); });
+document.getElementById('f-reset').addEventListener('click', () => {
+  if (confirm('Reset spiral? This clears all previous points.')) {
+    fibState = { step: 0, homeLat: null, homeLng: null, points: [] };
+    localStorage.setItem('fibState', JSON.stringify(fibState));
+    fTarget = null;
+    document.getElementById('f-arrow').classList.remove('visible');
+    document.getElementById('f-text').innerHTML = '<div class="compass-idle">Tap next<br>to begin</div>';
+    document.getElementById('f-info').innerHTML = '';
+    document.getElementById('f-maps').classList.remove('visible');
+    updateFibUI();
+  }
+});
+
+// ============================================================
+// GOLDEN RATIO SECTORS
+// ============================================================
+let goldState = JSON.parse(localStorage.getItem('goldState') || '{"step":0,"homeLat":null,"homeLng":null,"points":[]}');
+let gRadius = 10, gTarget = null, gWatch = null, gUser = null;
+
+document.querySelectorAll('#g-radius .radius-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#g-radius .radius-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    gRadius = parseInt(btn.dataset.km);
+  });
+});
+
+function goldenPoint(homeLat, homeLng, step, radius) {
+  const angle = (step * GOLDEN_ANGLE) % 360;
+  // Random distance within radius but biased toward outer half
+  const dist = radius * (0.3 + Math.random() * 0.7);
+  const p = destPoint(homeLat, homeLng, angle, dist);
+  if (isInWater(p.lat, p.lng)) {
+    const p2 = destPoint(homeLat, homeLng, (angle + 20) % 360, dist);
+    if (!isInWater(p2.lat, p2.lng)) return { ...p2, dist, angle: (angle+20)%360 };
+  }
+  return { ...p, dist, angle };
+}
+
+function drawGoldenPattern(canvas, points, currentStep) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height, cx = w/2, cy = h/2;
+  ctx.clearRect(0, 0, w, h);
+
+  // Draw radius circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, 80, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Future sectors (faded)
+  for (let i = 0; i < Math.max(currentStep + 10, 15); i++) {
+    const angle = (i * GOLDEN_ANGLE - 90) * Math.PI / 180;
+    const r = 30 + Math.random() * 50;
+    const x = cx + r * Math.cos(angle);
+    const y = cy + r * Math.sin(angle);
+
+    ctx.beginPath();
+    ctx.arc(x, y, i === currentStep ? 5 : 3, 0, Math.PI * 2);
+    if (i < currentStep) {
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.5)';
+    } else if (i === currentStep) {
+      ctx.fillStyle = '#f59e0b';
+      ctx.shadowColor = '#f59e0b';
+      ctx.shadowBlur = 10;
+    } else {
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.12)';
+    }
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Center
+  ctx.beginPath();
+  ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(234, 179, 8, 0.6)';
+  ctx.fill();
+}
+
+function updateGoldUI() {
+  const count = document.getElementById('g-count');
+  const angle = (goldState.step * GOLDEN_ANGLE) % 360;
+  count.innerHTML = `Sector <strong>#${goldState.step + 1}</strong> · ${Math.round(angle)}° bearing`;
+  drawGoldenPattern(document.getElementById('gold-canvas'), goldState.points, goldState.step);
+}
+
+updateGoldUI();
+
+document.getElementById('g-spin').addEventListener('click', async () => {
+  const btn = document.getElementById('g-spin');
+  btn.disabled = true; btn.textContent = 'LOCATING...'; btn.classList.add('locating');
+  document.getElementById('g-gps').textContent = 'Getting your location...';
+  try {
+    const pos = await getLocation();
+    gUser = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+
+    if (!goldState.homeLat) {
+      goldState.homeLat = gUser.lat;
+      goldState.homeLng = gUser.lng;
+    }
+
+    const pt = goldenPoint(goldState.homeLat, goldState.homeLng, goldState.step, gRadius);
+    gTarget = { lat: pt.lat, lng: pt.lng };
+
+    const dist = haversine(gUser.lat, gUser.lng, gTarget.lat, gTarget.lng);
+    const bear = calcBearing(gUser.lat, gUser.lng, gTarget.lat, gTarget.lng);
+
+    document.getElementById('g-compass').classList.add('golden-active');
+    const arrow = document.getElementById('g-arrow');
+    arrow.classList.add('visible');
+    arrow.style.transform = `translateX(-50%) rotate(${bear}deg)`;
+    document.getElementById('g-text').innerHTML = `<div class="compass-distance" style="color:var(--golden)">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
+    document.getElementById('g-info').innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div><div class="target-coords">${gTarget.lat.toFixed(5)}, ${gTarget.lng.toFixed(5)}</div>`;
+    document.getElementById('g-maps').classList.add('visible');
+    document.getElementById('g-gps').textContent = `Home: ${goldState.homeLat.toFixed(4)}, ${goldState.homeLng.toFixed(4)}`;
+
+    goldState.points.push({ lat: gTarget.lat, lng: gTarget.lng });
+    goldState.step++;
+    localStorage.setItem('goldState', JSON.stringify(goldState));
+    updateGoldUI();
+
+    btn.textContent = 'NEXT SECTOR';
+
+    if (gWatch) navigator.geolocation.clearWatch(gWatch);
+    gWatch = startWatch(p => {
+      gUser = { lat: p.coords.latitude, lng: p.coords.longitude };
+      updateCompass(document.getElementById('g-arrow'), document.getElementById('g-text'), document.getElementById('g-info'), gUser.lat, gUser.lng, gTarget.lat, gTarget.lng);
+      document.querySelector('#g-text .compass-distance').style.color = 'var(--golden)';
+    });
+    if (navigator.vibrate) navigator.vibrate(100);
+  } catch(e) {
+    document.getElementById('g-gps').textContent = 'GPS error: ' + e;
+    btn.textContent = 'RETRY';
+  }
+  btn.disabled = false; btn.classList.remove('locating');
+});
+
+document.getElementById('g-maps').addEventListener('click', () => { if (gTarget) openMaps(gTarget.lat, gTarget.lng); });
+document.getElementById('g-reset').addEventListener('click', () => {
+  if (confirm('Reset sectors? This clears all previous points.')) {
+    goldState = { step: 0, homeLat: null, homeLng: null, points: [] };
+    localStorage.setItem('goldState', JSON.stringify(goldState));
+    gTarget = null;
+    document.getElementById('g-arrow').classList.remove('visible');
+    document.getElementById('g-text').innerHTML = '<div class="compass-idle">Tap next<br>to begin</div>';
+    document.getElementById('g-info').innerHTML = '';
+    document.getElementById('g-maps').classList.remove('visible');
+    updateGoldUI();
+  }
+});
+
+// ============================================================
+// DICE
+// ============================================================
+const directions = [
+  { label: 'LEFT', arrow: '←', class: 'result-left', color: 'var(--left)' },
+  { label: 'RIGHT', arrow: '→', class: 'result-right', color: 'var(--right)' },
+  { label: 'STRAIGHT', arrow: '↑', class: 'result-straight', color: 'var(--straight)' }
+];
+
+let rollHistory = JSON.parse(localStorage.getItem('diceHistory') || '[]');
+let isRolling = false;
+
+function renderHistory() {
+  const el = document.getElementById('dice-history');
+  el.innerHTML = rollHistory.slice(-10).map(i => {
+    const d = directions[i];
+    return `<div class="dice-history-item" style="border-color:${d.color}">${d.arrow}</div>`;
+  }).join('');
+
+  const stats = document.getElementById('dice-stats');
+  const clear = document.getElementById('clear-btn');
+  if (rollHistory.length > 0) {
+    const c = [0,0,0]; rollHistory.forEach(i => c[i]++);
+    stats.innerHTML = `<span class="dice-stat"><span class="dice-stat-dot left"></span> ${c[0]}</span>
+      <span class="dice-stat"><span class="dice-stat-dot right"></span> ${c[1]}</span>
+      <span class="dice-stat"><span class="dice-stat-dot straight"></span> ${c[2]}</span>
+      <span style="color:var(--text2);opacity:0.4">${rollHistory.length} rolls</span>`;
+    clear.style.display = 'block';
+  } else { stats.innerHTML = ''; clear.style.display = 'none'; }
+}
+
+function roll() {
+  if (isRolling) return;
+  isRolling = true;
+  if (navigator.vibrate) navigator.vibrate(50);
+  const el = document.getElementById('dice-result');
+  el.className = 'dice-result rolling';
+  el.innerHTML = '<div class="dice-arrow">?</div>';
+  let flicks = 0;
+  const iv = setInterval(() => {
+    const r = Math.floor(Math.random()*3), d = directions[r];
+    el.innerHTML = `<div class="dice-arrow" style="color:${d.color}">${d.arrow}</div>`;
+    if (++flicks > 6) {
+      clearInterval(iv);
+      const result = Math.floor(Math.random()*3), dir = directions[result];
+      el.className = 'dice-result ' + dir.class;
+      el.innerHTML = `<div class="dice-arrow" style="color:${dir.color}">${dir.arrow}</div>
+        <div class="dice-label" style="color:${dir.color}">${dir.label}</div>`;
+      rollHistory.push(result);
+      localStorage.setItem('diceHistory', JSON.stringify(rollHistory));
+      renderHistory();
+      if (navigator.vibrate) navigator.vibrate(100);
+      isRolling = false;
+    }
+  }, 80);
+}
+
+document.getElementById('roll-btn').addEventListener('click', roll);
+document.getElementById('dice-result').addEventListener('click', roll);
+document.getElementById('clear-btn').addEventListener('click', () => {
+  rollHistory = [];
+  localStorage.setItem('diceHistory', '[]');
+  renderHistory();
+  document.getElementById('dice-result').className = 'dice-result';
+  document.getElementById('dice-result').innerHTML = '<div class="dice-idle-text">Tap to roll</div>';
+});
+
+renderHistory();
+
+// === SERVICE WORKER ===
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
