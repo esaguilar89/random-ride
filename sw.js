@@ -1,4 +1,4 @@
-const CACHE = 'ride-roulette-v2';
+const CACHE = 'ride-roulette-v3';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
