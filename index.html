@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Ride Roulette</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface2: #273449;
+  --border: #334155;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #eab308;
+  --accent2: #facc15;
+  --blue: #0891b2;
+  --blue2: #06b6d4;
+  --left: #06b6d4;
+  --right: #eab308;
+  --straight: #e2e8f0;
+  --radius: 14px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+}
+
+/* === NAV === */
+.nav {
+  display: flex;
+  gap: 4px;
+  padding: 12px 16px;
+  background: var(--bg);
+  flex-shrink: 0;
+}
+
+.nav-btn {
+  flex: 1;
+  padding: 12px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text2);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.nav-btn.active {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+/* === SCREENS === */
+.screen {
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0 16px 16px;
+}
+
+.screen.active {
+  display: flex;
+}
+
+/* === ROULETTE === */
+.roulette-display {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  min-height: 0;
+}
+
+.compass-ring {
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+}
+
+.compass-ring.has-target {
+  border-color: var(--accent);
+  box-shadow: 0 0 30px rgba(234, 179, 8, 0.15);
+}
+
+.compass-arrow {
+  width: 4px;
+  height: 90px;
+  background: var(--accent);
+  border-radius: 2px;
+  position: absolute;
+  bottom: 50%;
+  left: 50%;
+  transform-origin: bottom center;
+  transform: translateX(-50%) rotate(0deg);
+  transition: transform 0.5s ease-out;
+  display: none;
+}
+
+.compass-arrow::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 14px solid var(--accent);
+}
+
+.compass-arrow.visible {
+  display: block;
+}
+
+.compass-center-text {
+  text-align: center;
+  z-index: 1;
+}
+
+.compass-distance {
+  font-size: 36px;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1;
+}
+
+.compass-unit {
+  font-size: 14px;
+  color: var(--text2);
+  margin-top: 4px;
+}
+
+.compass-idle {
+  font-size: 16px;
+  color: var(--text2);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.compass-cardinal {
+  position: absolute;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text2);
+}
+.compass-cardinal.n { top: 12px; color: var(--accent); }
+.compass-cardinal.s { bottom: 12px; }
+.compass-cardinal.e { right: 12px; }
+.compass-cardinal.w { left: 12px; }
+
+.target-info {
+  text-align: center;
+  min-height: 40px;
+}
+
+.target-bearing {
+  font-size: 14px;
+  color: var(--text2);
+}
+
+.target-coords {
+  font-size: 12px;
+  color: var(--text2);
+  opacity: 0.6;
+  margin-top: 4px;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+
+/* Radius selector */
+.radius-selector {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.radius-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.radius-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(255, 107, 53, 0.1);
+}
+
+/* Spin button */
+.spin-btn {
+  width: 100%;
+  padding: 18px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-top: 12px;
+  flex-shrink: 0;
+}
+
+.spin-btn:active {
+  transform: scale(0.97);
+  background: var(--accent2);
+}
+
+.spin-btn:disabled {
+  opacity: 0.5;
+}
+
+.spin-btn.locating {
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.gps-status {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text2);
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+
+/* === DICE === */
+.dice-display {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 0;
+}
+
+.dice-result {
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  border: 3px solid var(--border);
+  transition: all 0.3s;
+}
+
+.dice-result.result-left {
+  border-color: var(--left);
+  background: rgba(6, 182, 212, 0.08);
+  box-shadow: 0 0 25px rgba(6, 182, 212, 0.12);
+}
+
+.dice-result.result-right {
+  border-color: var(--right);
+  background: rgba(234, 179, 8, 0.08);
+  box-shadow: 0 0 25px rgba(234, 179, 8, 0.12);
+}
+
+.dice-result.result-straight {
+  border-color: var(--straight);
+  background: rgba(226, 232, 240, 0.05);
+  box-shadow: 0 0 25px rgba(226, 232, 240, 0.08);
+}
+
+.dice-arrow {
+  font-size: 72px;
+  line-height: 1;
+  transition: all 0.3s;
+}
+
+.dice-label {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  margin-top: 8px;
+}
+
+.dice-idle-text {
+  font-size: 16px;
+  color: var(--text2);
+}
+
+.dice-history {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-height: 36px;
+  padding: 0 20px;
+}
+
+.dice-history-item {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  opacity: 0.6;
+}
+
+.dice-history-item:last-child {
+  opacity: 1;
+}
+
+.roll-btn {
+  width: 100%;
+  padding: 18px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--blue);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.15s;
+  flex-shrink: 0;
+}
+
+.roll-btn:active {
+  transform: scale(0.97);
+}
+
+.dice-stats {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.dice-stat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dice-stat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dice-stat-dot.left { background: var(--left); }
+.dice-stat-dot.right { background: var(--right); }
+.dice-stat-dot.straight { background: var(--straight); }
+
+/* Rolling animation */
+.dice-result.rolling .dice-arrow {
+  animation: spin 0.4s ease-out;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg) scale(0.8); opacity: 0.3; }
+  50% { transform: rotate(180deg) scale(1.2); }
+  100% { transform: rotate(360deg) scale(1); opacity: 1; }
+}
+
+/* Haptic visual feedback */
+.shake {
+  animation: shake 0.3s ease-in-out;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+/* Clear history button */
+.clear-btn {
+  background: none;
+  border: none;
+  color: var(--text2);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 8px;
+  margin-top: 4px;
+}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <button class="nav-btn active" data-screen="roulette">📍 ROULETTE</button>
+  <button class="nav-btn" data-screen="dice">🎲 DICE</button>
+</nav>
+
+<!-- ROULETTE SCREEN -->
+<div class="screen active" id="screen-roulette">
+  <div class="roulette-display">
+    <div class="compass-ring" id="compass">
+      <span class="compass-cardinal n">N</span>
+      <span class="compass-cardinal s">S</span>
+      <span class="compass-cardinal e">E</span>
+      <span class="compass-cardinal w">W</span>
+      <div class="compass-arrow" id="compass-arrow"></div>
+      <div class="compass-center-text" id="compass-text">
+        <div class="compass-idle">Set radius<br>and spin</div>
+      </div>
+    </div>
+
+    <div class="target-info" id="target-info"></div>
+
+    <div class="radius-selector">
+      <button class="radius-btn" data-km="3">3 km</button>
+      <button class="radius-btn" data-km="5">5 km</button>
+      <button class="radius-btn active" data-km="10">10 km</button>
+      <button class="radius-btn" data-km="15">15 km</button>
+      <button class="radius-btn" data-km="20">20 km</button>
+      <button class="radius-btn" data-km="30">30 km</button>
+    </div>
+  </div>
+
+  <button class="spin-btn" id="spin-btn">SPIN</button>
+  <div class="gps-status" id="gps-status">GPS ready</div>
+</div>
+
+<!-- DICE SCREEN -->
+<div class="screen" id="screen-dice">
+  <div class="dice-display">
+    <div class="dice-result" id="dice-result">
+      <div class="dice-idle-text">Tap to roll</div>
+    </div>
+
+    <div class="dice-history" id="dice-history"></div>
+
+    <div class="dice-stats" id="dice-stats"></div>
+  </div>
+
+  <button class="roll-btn" id="roll-btn">ROLL</button>
+  <button class="clear-btn" id="clear-btn">Clear history</button>
+</div>
+
+<script>
+// === NAV ===
+const navBtns = document.querySelectorAll('.nav-btn');
+const screens = document.querySelectorAll('.screen');
+
+navBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    navBtns.forEach(b => b.classList.remove('active'));
+    screens.forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('screen-' + btn.dataset.screen).classList.add('active');
+  });
+});
+
+// === ROULETTE ===
+let selectedRadius = 10;
+let userLat = null;
+let userLng = null;
+let targetLat = null;
+let targetLng = null;
+let watchId = null;
+let deviceHeading = null;
+
+const radiusBtns = document.querySelectorAll('.radius-btn');
+radiusBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    radiusBtns.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedRadius = parseInt(btn.dataset.km);
+  });
+});
+
+function getLocation() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject('No GPS');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      pos => resolve(pos),
+      err => reject(err.message),
+      { enableHighAccuracy: true, timeout: 15000 }
+    );
+  });
+}
+
+function randomPoint(lat, lng, radiusKm) {
+  const r = radiusKm / 111.32;
+  const u = Math.random();
+  const v = Math.random();
+  const w = r * Math.sqrt(u);
+  const t = 2 * Math.PI * v;
+  const newLat = lat + w * Math.cos(t);
+  const newLng = lng + w * Math.sin(t) / Math.cos(lat * Math.PI / 180);
+  return { lat: newLat, lng: newLng };
+}
+
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLng/2) * Math.sin(dLng/2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function bearing(lat1, lng1, lat2, lng2) {
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const y = Math.sin(dLng) * Math.cos(lat2 * Math.PI / 180);
+  const x = Math.cos(lat1 * Math.PI / 180) * Math.sin(lat2 * Math.PI / 180) -
+    Math.sin(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.cos(dLng);
+  return ((Math.atan2(y, x) * 180 / Math.PI) + 360) % 360;
+}
+
+function bearingToCardinal(b) {
+  const dirs = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  return dirs[Math.round(b / 22.5) % 16];
+}
+
+const spinBtn = document.getElementById('spin-btn');
+const gpsStatus = document.getElementById('gps-status');
+const compass = document.getElementById('compass');
+const compassArrow = document.getElementById('compass-arrow');
+const compassText = document.getElementById('compass-text');
+const targetInfo = document.getElementById('target-info');
+
+spinBtn.addEventListener('click', async () => {
+  spinBtn.disabled = true;
+  spinBtn.textContent = 'LOCATING...';
+  spinBtn.classList.add('locating');
+  gpsStatus.textContent = 'Getting your location...';
+
+  try {
+    const pos = await getLocation();
+    userLat = pos.coords.latitude;
+    userLng = pos.coords.longitude;
+
+    // Generate random point
+    const target = randomPoint(userLat, userLng, selectedRadius);
+    targetLat = target.lat;
+    targetLng = target.lng;
+
+    const dist = haversine(userLat, userLng, targetLat, targetLng);
+    const bear = bearing(userLat, userLng, targetLat, targetLng);
+
+    // Update compass
+    compass.classList.add('has-target');
+    compassArrow.classList.add('visible');
+    compassArrow.style.transform = `translateX(-50%) rotate(${bear}deg)`;
+
+    compassText.innerHTML = `
+      <div class="compass-distance">${dist.toFixed(1)}</div>
+      <div class="compass-unit">km away</div>
+    `;
+
+    targetInfo.innerHTML = `
+      <div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div>
+      <div class="target-coords">${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}</div>
+    `;
+
+    gpsStatus.textContent = `Your location: ${userLat.toFixed(4)}, ${userLng.toFixed(4)}`;
+    spinBtn.textContent = 'SPIN AGAIN';
+
+    // Start watching position to update compass
+    startTracking();
+
+    // Vibrate if available
+    if (navigator.vibrate) navigator.vibrate(100);
+
+  } catch (err) {
+    gpsStatus.textContent = 'GPS error: ' + err;
+    spinBtn.textContent = 'RETRY';
+  }
+
+  spinBtn.disabled = false;
+  spinBtn.classList.remove('locating');
+});
+
+function startTracking() {
+  if (watchId) navigator.geolocation.clearWatch(watchId);
+
+  watchId = navigator.geolocation.watchPosition(pos => {
+    userLat = pos.coords.latitude;
+    userLng = pos.coords.longitude;
+
+    if (targetLat !== null) {
+      const dist = haversine(userLat, userLng, targetLat, targetLng);
+      const bear = bearing(userLat, userLng, targetLat, targetLng);
+
+      // Adjust for device heading if available
+      let arrowAngle = bear;
+      if (deviceHeading !== null) {
+        arrowAngle = bear - deviceHeading;
+      }
+
+      compassArrow.style.transform = `translateX(-50%) rotate(${arrowAngle}deg)`;
+      compassText.innerHTML = `
+        <div class="compass-distance">${dist.toFixed(1)}</div>
+        <div class="compass-unit">km away</div>
+      `;
+      targetInfo.innerHTML = `
+        <div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div>
+        <div class="target-coords">${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}</div>
+      `;
+
+      // Arrived detection
+      if (dist < 0.1) {
+        compassText.innerHTML = `
+          <div class="compass-distance" style="color: var(--accent)">HERE</div>
+          <div class="compass-unit">You arrived!</div>
+        `;
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      }
+    }
+  }, null, { enableHighAccuracy: true });
+
+  // Device orientation for real compass behavior
+  if (window.DeviceOrientationEvent) {
+    window.addEventListener('deviceorientation', e => {
+      if (e.alpha !== null) {
+        deviceHeading = e.alpha;
+      }
+    });
+  }
+}
+
+// Open target in Google Maps
+compass.addEventListener('click', () => {
+  if (targetLat !== null) {
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${targetLat},${targetLng}&travelmode=bicycling`;
+    window.open(url, '_blank');
+  }
+});
+
+// === DICE ===
+const directions = [
+  { label: 'LEFT', arrow: '←', class: 'result-left', color: 'var(--left)' },
+  { label: 'RIGHT', arrow: '→', class: 'result-right', color: 'var(--right)' },
+  { label: 'STRAIGHT', arrow: '↑', class: 'result-straight', color: 'var(--straight)' }
+];
+
+let rollHistory = JSON.parse(localStorage.getItem('diceHistory') || '[]');
+let isRolling = false;
+
+const diceResult = document.getElementById('dice-result');
+const rollBtn = document.getElementById('roll-btn');
+const historyEl = document.getElementById('dice-history');
+const statsEl = document.getElementById('dice-stats');
+const clearBtn = document.getElementById('clear-btn');
+
+function renderHistory() {
+  historyEl.innerHTML = rollHistory.slice(-10).map(i => {
+    const d = directions[i];
+    return `<div class="dice-history-item" style="border-color: ${d.color}">${d.arrow}</div>`;
+  }).join('');
+
+  if (rollHistory.length > 0) {
+    const counts = [0, 0, 0];
+    rollHistory.forEach(i => counts[i]++);
+    statsEl.innerHTML = `
+      <span class="dice-stat"><span class="dice-stat-dot left"></span> ${counts[0]}</span>
+      <span class="dice-stat"><span class="dice-stat-dot right"></span> ${counts[1]}</span>
+      <span class="dice-stat"><span class="dice-stat-dot straight"></span> ${counts[2]}</span>
+      <span style="color: var(--text2); opacity: 0.4">${rollHistory.length} rolls</span>
+    `;
+    clearBtn.style.display = 'block';
+  } else {
+    statsEl.innerHTML = '';
+    clearBtn.style.display = 'none';
+  }
+}
+
+function roll() {
+  if (isRolling) return;
+  isRolling = true;
+
+  if (navigator.vibrate) navigator.vibrate(50);
+
+  diceResult.className = 'dice-result rolling';
+  diceResult.innerHTML = '<div class="dice-arrow">?</div>';
+
+  // Quick animation of random directions
+  let flicks = 0;
+  const flickInterval = setInterval(() => {
+    const rnd = Math.floor(Math.random() * 3);
+    const d = directions[rnd];
+    diceResult.innerHTML = `<div class="dice-arrow" style="color: ${d.color}">${d.arrow}</div>`;
+    flicks++;
+    if (flicks > 6) {
+      clearInterval(flickInterval);
+
+      // Final result
+      const result = Math.floor(Math.random() * 3);
+      const dir = directions[result];
+      diceResult.className = 'dice-result ' + dir.class;
+      diceResult.innerHTML = `
+        <div class="dice-arrow" style="color: ${dir.color}">${dir.arrow}</div>
+        <div class="dice-label" style="color: ${dir.color}">${dir.label}</div>
+      `;
+
+      rollHistory.push(result);
+      localStorage.setItem('diceHistory', JSON.stringify(rollHistory));
+      renderHistory();
+
+      if (navigator.vibrate) navigator.vibrate(100);
+      isRolling = false;
+    }
+  }, 80);
+}
+
+rollBtn.addEventListener('click', roll);
+
+// Also tap the circle to roll
+diceResult.addEventListener('click', roll);
+
+clearBtn.addEventListener('click', () => {
+  rollHistory = [];
+  localStorage.setItem('diceHistory', '[]');
+  renderHistory();
+  diceResult.className = 'dice-result';
+  diceResult.innerHTML = '<div class="dice-idle-text">Tap to roll</div>';
+});
+
+renderHistory();
+
+// === SERVICE WORKER ===
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
