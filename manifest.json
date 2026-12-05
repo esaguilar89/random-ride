@@ -1,7 +1,7 @@
 {
-  "name": "Ride Roulette",
-  "short_name": "Roulette",
-  "description": "Random ride destinations and dice roller for bike rides",
+  "name": "Waypoints",
+  "short_name": "Waypoints",
+  "description": "Experimental coordinate generator",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f172a",
