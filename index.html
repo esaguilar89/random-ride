@@ -36,7 +36,7 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  font-family: Arial, Helvetica, sans-serif;
   overflow: hidden;
   touch-action: manipulation;
 }
@@ -91,6 +91,11 @@ body {
 .compass-ring {
   width: 220px;
   height: 220px;
+  min-width: 220px;
+  min-height: 220px;
+  max-width: 220px;
+  max-height: 220px;
+  aspect-ratio: 1 / 1;
   border-radius: 50%;
   border: 3px solid var(--border);
   position: relative;
@@ -98,6 +103,7 @@ body {
   align-items: center;
   justify-content: center;
   background: var(--surface);
+  flex-shrink: 0;
 }
 
 .compass-ring.has-target {
@@ -194,7 +200,7 @@ body {
   color: var(--text2);
   opacity: 0.6;
   margin-top: 3px;
-  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-family: 'Courier New', monospace;
 }
 
 /* Radius selector */
@@ -448,6 +454,75 @@ body {
   100% { transform: rotate(360deg) scale(1); opacity: 1; }
 }
 
+/* Geohash input */
+.geohash-input {
+  width: 100%;
+  text-align: center;
+}
+
+.geohash-label {
+  font-size: 12px;
+  color: var(--text2);
+  letter-spacing: 0.5px;
+  font-weight: 600;
+}
+
+.lotto-draws {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.lotto-numbers {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin: 8px auto 4px;
+  flex-wrap: wrap;
+}
+
+.lotto-ball {
+  width: 42px;
+  padding: 10px 0;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  font-family: 'Courier New', monospace;
+  outline: none;
+  transition: border-color 0.2s;
+  -moz-appearance: textfield;
+}
+
+.lotto-ball::-webkit-outer-spin-button,
+.lotto-ball::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.lotto-ball:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 10px rgba(234, 179, 8, 0.2);
+}
+
+.lotto-ball::placeholder {
+  color: var(--text2);
+  opacity: 0.3;
+  font-size: 12px;
+}
+
+.geohash-date {
+  font-size: 11px;
+  color: var(--text2);
+  opacity: 0.6;
+  font-family: 'Courier New', monospace;
+}
+
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.6; }
@@ -457,38 +532,47 @@ body {
 <body>
 
 <nav class="nav">
-  <button class="nav-btn active" data-screen="roulette">📍 RANDOM</button>
-  <button class="nav-btn" data-screen="fibonacci">🌀 SPIRAL</button>
+  <button class="nav-btn active" data-screen="geohash">🎱 LOTTO</button>
+  <button class="nav-btn" data-screen="fibonacci">🌀 FIBONACCI</button>
   <button class="nav-btn" data-screen="golden">🌻 GOLDEN</button>
   <button class="nav-btn" data-screen="dice">🎲 DICE</button>
 </nav>
 
-<!-- RANDOM ROULETTE -->
-<div class="screen active" id="screen-roulette">
+<!-- LOTTO GEOHASH -->
+<div class="screen active" id="screen-geohash">
   <div class="roulette-display">
-    <div class="compass-ring" id="r-compass">
+    <div class="mode-info">
+      <strong>Lotto Geohash</strong><br>
+      Geohashing, but with lotto. Winning combo + today's date → MD5 hash → your destination.
+    </div>
+    <div class="geohash-input">
+      <label class="geohash-label">Pick a draw</label>
+      <div class="lotto-draws" id="lotto-draws">
+        <button class="radius-btn" data-draw="6/42">6/42</button>
+        <button class="radius-btn active" data-draw="6/45">6/45</button>
+        <button class="radius-btn" data-draw="6/49">6/49</button>
+        <button class="radius-btn" data-draw="6/55">6/55</button>
+        <button class="radius-btn" data-draw="6/58">6/58</button>
+      </div>
+      <label class="geohash-label" style="margin-top:10px">Winning numbers</label>
+      <div class="lotto-numbers" id="lotto-numbers"></div>
+      <div class="geohash-date" id="geohash-date"></div>
+    </div>
+    <div class="compass-ring" id="h-compass">
       <span class="compass-cardinal n">N</span>
       <span class="compass-cardinal s">S</span>
       <span class="compass-cardinal e">E</span>
       <span class="compass-cardinal w">W</span>
-      <div class="compass-arrow" id="r-arrow"></div>
-      <div class="compass-center-text" id="r-text">
-        <div class="compass-idle">Set radius<br>and spin</div>
+      <div class="compass-arrow" id="h-arrow"></div>
+      <div class="compass-center-text" id="h-text">
+        <div class="compass-idle">Enter numbers<br>and hash</div>
       </div>
     </div>
-    <div class="target-info" id="r-info"></div>
-    <div class="radius-selector" id="r-radius">
-      <button class="radius-btn" data-km="3">3 km</button>
-      <button class="radius-btn" data-km="5">5 km</button>
-      <button class="radius-btn active" data-km="10">10 km</button>
-      <button class="radius-btn" data-km="15">15 km</button>
-      <button class="radius-btn" data-km="20">20 km</button>
-      <button class="radius-btn" data-km="30">30 km</button>
-    </div>
+    <div class="target-info" id="h-info"></div>
   </div>
-  <button class="action-btn btn-accent" id="r-spin">SPIN</button>
-  <button class="maps-btn" id="r-maps">📍 OPEN IN GOOGLE MAPS</button>
-  <div class="gps-status" id="r-gps">GPS ready</div>
+  <button class="action-btn btn-accent" id="h-spin">HASH IT</button>
+  <button class="maps-btn" id="h-maps">📍 OPEN IN GOOGLE MAPS</button>
+  <div class="gps-status" id="h-gps">GPS ready</div>
 </div>
 
 <!-- FIBONACCI SPIRAL -->
@@ -496,7 +580,7 @@ body {
   <div class="roulette-display">
     <div class="mode-info">
       <strong>Fibonacci Spiral</strong><br>
-      Each ride follows a spiral outward from home. Points spread using the golden angle so you never repeat a direction.
+      Each ride spirals outward from your starting point using the golden angle (137.5°).
     </div>
     <div class="pattern-canvas-wrap">
       <canvas id="fib-canvas" width="200" height="200"></canvas>
@@ -524,8 +608,8 @@ body {
 <div class="screen" id="screen-golden">
   <div class="roulette-display">
     <div class="mode-info">
-      <strong>Golden Ratio Sectors</strong><br>
-      Divides the circle using the golden angle (137.5°). Maximum spread, no clustering. Like sunflower seeds.
+      <strong>Golden Ratio</strong><br>
+      Pick a radius and let the Golden Angle (137.5°) pick your direction.
     </div>
     <div class="pattern-canvas-wrap">
       <canvas id="gold-canvas" width="200" height="200"></canvas>
@@ -676,53 +760,125 @@ function updateCompass(arrowEl, textEl, infoEl, userLat, userLng, tLat, tLng) {
 }
 
 // ============================================================
-// RANDOM ROULETTE
+// LOTTO GEOHASH
 // ============================================================
-let rRadius = 10, rTarget = null, rWatch = null, rUser = null;
+let hTarget = null, hWatch = null, hUser = null;
+let currentDraw = '6/45';
+let numBalls = 6;
 
-document.querySelectorAll('#r-radius .radius-btn').forEach(btn => {
+// Show today's date
+const today = new Date();
+const dateStr = today.getFullYear() + '-' +
+  String(today.getMonth()+1).padStart(2,'0') + '-' +
+  String(today.getDate()).padStart(2,'0');
+document.getElementById('geohash-date').textContent = dateStr;
+
+// Build lotto ball inputs
+function buildBalls(count) {
+  const wrap = document.getElementById('lotto-numbers');
+  wrap.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const inp = document.createElement('input');
+    inp.type = 'number';
+    inp.className = 'lotto-ball';
+    inp.placeholder = (i+1).toString();
+    inp.inputMode = 'numeric';
+    inp.min = '1';
+    inp.max = '58';
+    inp.addEventListener('input', function() {
+      if (this.value.length >= 2) {
+        const next = this.nextElementSibling;
+        if (next && next.classList.contains('lotto-ball')) next.focus();
+      }
+    });
+    wrap.appendChild(inp);
+  }
+}
+
+buildBalls(6);
+
+// Draw selector
+document.querySelectorAll('#lotto-draws .radius-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('#r-radius .radius-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#lotto-draws .radius-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
-    rRadius = parseInt(btn.dataset.km);
+    currentDraw = btn.dataset.draw;
+    buildBalls(6); // All PH lotto draws use 6 balls
   });
 });
 
-document.getElementById('r-spin').addEventListener('click', async () => {
-  const btn = document.getElementById('r-spin');
-  btn.disabled = true; btn.textContent = 'LOCATING...'; btn.classList.add('locating');
-  document.getElementById('r-gps').textContent = 'Getting your location...';
+// Simple MD5 implementation (compact)
+function md5(s){function h(a,b){var c=(a&65535)+(b&65535);return((a>>16)+(b>>16)+(c>>16))<<16|c&65535}function k(a,b,c,d,e,f,g){a=h(h(a,h(h(b&c|~b&d,e),g)),f);return h(a<<30-30+f|a>>>32-f,b)}function l(a,b,c,d,e,f,g){a=h(h(a,h(h(b&d|c&~d,e),g)),f);return h(a<<30-30+f|a>>>32-f,b)}function m(a,b,c,d,e,f,g){a=h(h(a,h(h(b^c^d,e),g)),f);return h(a<<30-30+f|a>>>32-f,b)}function n(a,b,c,d,e,f,g){a=h(h(a,h(h(c^(b|~d),e),g)),f);return h(a<<30-30+f|a>>>32-f,b)}var o=[];for(var i=0;i<s.length*8;i+=8)o[i>>5]|=(s.charCodeAt(i/8)&255)<<i%32;o[s.length*8>>5]|=128<<s.length*8%32;o[(((s.length*8+64)>>>9)<<4)+14]=s.length*8;var a=1732584193,b=-271733879,c=-1732584194,d=271733878;for(var i=0;i<o.length;i+=16){var p=a,q=b,r=c,t=d;a=k(a,b,c,d,o[i],7,-680876936);d=k(d,a,b,c,o[i+1],12,-389564586);c=k(c,d,a,b,o[i+2],17,606105819);b=k(b,c,d,a,o[i+3],22,-1044525330);a=k(a,b,c,d,o[i+4],7,-176418897);d=k(d,a,b,c,o[i+5],12,1200080426);c=k(c,d,a,b,o[i+6],17,-1473231341);b=k(b,c,d,a,o[i+7],22,-45705983);a=k(a,b,c,d,o[i+8],7,1770035416);d=k(d,a,b,c,o[i+9],12,-1958414417);c=k(c,d,a,b,o[i+10],17,-42063);b=k(b,c,d,a,o[i+11],22,-1990404162);a=k(a,b,c,d,o[i+12],7,1804603682);d=k(d,a,b,c,o[i+13],12,-40341101);c=k(c,d,a,b,o[i+14],17,-1502002290);b=k(b,c,d,a,o[i+15],22,1236535329);a=l(a,b,c,d,o[i+1],5,-165796510);d=l(d,a,b,c,o[i+6],9,-1069501632);c=l(c,d,a,b,o[i+11],14,643717713);b=l(b,c,d,a,o[i],20,-373897302);a=l(a,b,c,d,o[i+5],5,-701558691);d=l(d,a,b,c,o[i+10],9,38016083);c=l(c,d,a,b,o[i+15],14,-660478335);b=l(b,c,d,a,o[i+4],20,-405537848);a=l(a,b,c,d,o[i+9],5,568446438);d=l(d,a,b,c,o[i+14],9,-1019803690);c=l(c,d,a,b,o[i+3],14,-187363961);b=l(b,c,d,a,o[i+8],20,1163531501);a=l(a,b,c,d,o[i+13],5,-1444681467);d=l(d,a,b,c,o[i+2],9,-51403784);c=l(c,d,a,b,o[i+7],14,1735328473);b=l(b,c,d,a,o[i+12],20,-1926607734);a=m(a,b,c,d,o[i+5],4,-378558);d=m(d,a,b,c,o[i+8],11,-2022574463);c=m(c,d,a,b,o[i+11],16,1839030562);b=m(b,c,d,a,o[i+14],23,-35309556);a=m(a,b,c,d,o[i+1],4,-1530992060);d=m(d,a,b,c,o[i+4],11,1272893353);c=m(c,d,a,b,o[i+7],16,-155497632);b=m(b,c,d,a,o[i+10],23,-1094730640);a=m(a,b,c,d,o[i+13],4,681279174);d=m(d,a,b,c,o[i],11,-358537222);c=m(c,d,a,b,o[i+3],16,-722521979);b=m(b,c,d,a,o[i+6],23,76029189);a=m(a,b,c,d,o[i+9],4,-640364487);d=m(d,a,b,c,o[i+12],11,-421815835);c=m(c,d,a,b,o[i+15],16,530742520);b=m(b,c,d,a,o[i+2],23,-995338651);a=n(a,b,c,d,o[i],6,-198630844);d=n(d,a,b,c,o[i+7],10,1126891415);c=n(c,d,a,b,o[i+14],15,-1416354905);b=n(b,c,d,a,o[i+5],21,-57434055);a=n(a,b,c,d,o[i+12],6,1700485571);d=n(d,a,b,c,o[i+3],10,-1894986606);c=n(c,d,a,b,o[i+10],15,-1051523);b=n(b,c,d,a,o[i+1],21,-2054922799);a=n(a,b,c,d,o[i+8],6,1873313359);d=n(d,a,b,c,o[i+15],10,-30611744);c=n(c,d,a,b,o[i+6],15,-1560198380);b=n(b,c,d,a,o[i+13],21,1309151649);a=n(a,b,c,d,o[i+4],6,-145523070);d=n(d,a,b,c,o[i+11],10,-1120210379);c=n(c,d,a,b,o[i+2],15,718787259);b=n(b,c,d,a,o[i+9],21,-343485551);a=h(a,p);b=h(b,q);c=h(c,r);d=h(d,t)}var u='0123456789abcdef',v='';for(var x of[a,b,c,d])for(var j=0;j<4;j++)v+=u.charAt(x>>j*8+4&15)+u.charAt(x>>j*8&15);return v}
+
+function geohashCoords(dateString, lottoString) {
+  const input = dateString + '-' + lottoString;
+  const hash = md5(input);
+  const latFrac = parseInt(hash.substring(0, 8), 16) / 0xFFFFFFFF;
+  const lngFrac = parseInt(hash.substring(16, 24), 16) / 0xFFFFFFFF;
+  const lat = 14.3 + latFrac * 0.5;
+  const lng = 120.9 + lngFrac * 0.3;
+  if (isInWater(lat, lng)) {
+    const nudge = parseInt(hash.substring(8, 12), 16) / 0xFFFF;
+    return { lat: 14.3 + nudge * 0.5, lng: 121.0 + (1 - nudge) * 0.15, hash };
+  }
+  return { lat, lng, hash };
+}
+
+function getLottoNumbers() {
+  const balls = document.querySelectorAll('.lotto-ball');
+  const nums = [];
+  for (const b of balls) {
+    const v = b.value.trim();
+    if (!v) return null;
+    nums.push(v.padStart(2, '0'));
+  }
+  return currentDraw + ':' + nums.join('-');
+}
+
+document.getElementById('h-spin').addEventListener('click', async () => {
+  const lottoStr = getLottoNumbers();
+  if (!lottoStr) {
+    document.getElementById('h-gps').textContent = 'Fill in all winning numbers first';
+    document.querySelector('.lotto-ball').focus();
+    return;
+  }
+
+  const btn = document.getElementById('h-spin');
+  btn.disabled = true; btn.textContent = 'HASHING...'; btn.classList.add('locating');
+  document.getElementById('h-gps').textContent = 'Getting your location...';
   try {
     const pos = await getLocation();
-    rUser = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    rTarget = randomPoint(rUser.lat, rUser.lng, rRadius);
-    const dist = haversine(rUser.lat, rUser.lng, rTarget.lat, rTarget.lng);
-    const bear = calcBearing(rUser.lat, rUser.lng, rTarget.lat, rTarget.lng);
+    hUser = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    const result = geohashCoords(dateStr, lottoStr);
+    hTarget = { lat: result.lat, lng: result.lng };
 
-    document.getElementById('r-compass').classList.add('has-target');
-    const arrow = document.getElementById('r-arrow');
+    const dist = haversine(hUser.lat, hUser.lng, hTarget.lat, hTarget.lng);
+    const bear = calcBearing(hUser.lat, hUser.lng, hTarget.lat, hTarget.lng);
+
+    document.getElementById('h-compass').classList.add('has-target');
+    const arrow = document.getElementById('h-arrow');
     arrow.classList.add('visible');
     arrow.style.transform = `translateX(-50%) rotate(${bear}deg)`;
-    document.getElementById('r-text').innerHTML = `<div class="compass-distance">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
-    document.getElementById('r-info').innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div><div class="target-coords">${rTarget.lat.toFixed(5)}, ${rTarget.lng.toFixed(5)}</div>`;
-    document.getElementById('r-maps').classList.add('visible');
-    document.getElementById('r-gps').textContent = `Your location: ${rUser.lat.toFixed(4)}, ${rUser.lng.toFixed(4)}`;
-    btn.textContent = 'SPIN AGAIN';
+    document.getElementById('h-text').innerHTML = `<div class="compass-distance">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
+    document.getElementById('h-info').innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div><div class="target-coords">${hTarget.lat.toFixed(5)}, ${hTarget.lng.toFixed(5)}</div><div class="target-coords" style="margin-top:4px;font-size:10px;opacity:0.4">${result.hash.substring(0,16)}</div>`;
+    document.getElementById('h-maps').classList.add('visible');
+    document.getElementById('h-gps').textContent = `Hash: ${dateStr} · ${lottoStr}`;
+    btn.textContent = 'HASH IT';
 
-    if (rWatch) navigator.geolocation.clearWatch(rWatch);
-    rWatch = startWatch(p => {
-      rUser = { lat: p.coords.latitude, lng: p.coords.longitude };
-      updateCompass(document.getElementById('r-arrow'), document.getElementById('r-text'), document.getElementById('r-info'), rUser.lat, rUser.lng, rTarget.lat, rTarget.lng);
+    if (hWatch) navigator.geolocation.clearWatch(hWatch);
+    hWatch = startWatch(p => {
+      hUser = { lat: p.coords.latitude, lng: p.coords.longitude };
+      updateCompass(document.getElementById('h-arrow'), document.getElementById('h-text'), document.getElementById('h-info'), hUser.lat, hUser.lng, hTarget.lat, hTarget.lng);
     });
     if (navigator.vibrate) navigator.vibrate(100);
   } catch(e) {
-    document.getElementById('r-gps').textContent = 'GPS error: ' + e;
+    document.getElementById('h-gps').textContent = 'GPS error: ' + e;
     btn.textContent = 'RETRY';
   }
   btn.disabled = false; btn.classList.remove('locating');
 });
 
-document.getElementById('r-maps').addEventListener('click', () => { if (rTarget) openMaps(rTarget.lat, rTarget.lng); });
+document.getElementById('h-maps').addEventListener('click', () => { if (hTarget) openMaps(hTarget.lat, hTarget.lng); });
 
 // ============================================================
 // FIBONACCI SPIRAL
@@ -737,15 +893,18 @@ function fibDistance(step) {
 }
 
 function fibPoint(homeLat, homeLng, step) {
-  const angle = step * GOLDEN_ANGLE;
-  const dist = fibDistance(step);
-  const p = destPoint(homeLat, homeLng, angle % 360, dist);
+  // Golden angle gives the base direction, then jitter ±30° and ±30% distance
+  const baseAngle = step * GOLDEN_ANGLE;
+  const jitterAngle = (Math.random() - 0.5) * 60; // ±30°
+  const angle = baseAngle + jitterAngle;
+  const baseDist = fibDistance(step);
+  const dist = baseDist * (0.7 + Math.random() * 0.6); // 70%-130% of base
+  const p = destPoint(homeLat, homeLng, ((angle % 360) + 360) % 360, dist);
   if (isInWater(p.lat, p.lng)) {
-    // Nudge angle slightly
-    const p2 = destPoint(homeLat, homeLng, (angle + 15) % 360, dist);
-    if (!isInWater(p2.lat, p2.lng)) return { ...p2, dist, angle: (angle+15)%360 };
+    const p2 = destPoint(homeLat, homeLng, ((angle + 15) % 360 + 360) % 360, dist);
+    if (!isInWater(p2.lat, p2.lng)) return { ...p2, dist, angle: ((angle+15)%360+360)%360 };
   }
-  return { ...p, dist, angle: angle % 360 };
+  return { ...p, dist, angle: ((angle % 360) + 360) % 360 };
 }
 
 function drawFibPattern(canvas, points, currentStep) {
