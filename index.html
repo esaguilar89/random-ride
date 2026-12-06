@@ -935,14 +935,21 @@ function updateMissionCounter() {
 // ============================================================
 // PROTOCOL SELECTOR
 // ============================================================
-function selectProtocol(proto) {
-  state.protocol = proto;
-  saveState();
-  document.querySelectorAll('.proto-btn').forEach(b => b.classList.toggle('active', b.dataset.proto === proto));
-  document.querySelectorAll('.proto-config').forEach(c => c.classList.toggle('active', c.id === `cfg-${proto}`));
-
-  // Clear active mission when switching protocols
-  if (state.activeMission) {
+function selectProtocol(proto, force) {
+  // Block switching during active mission unless confirmed
+  if (state.activeMission && !force) {
+    if (!confirm('Abort current mission? It will be logged as ABANDONED.')) return;
+    // Log as abandoned
+    const m = state.activeMission;
+    state.log.unshift({
+      id: m.id,
+      protocol: m.protocol,
+      target: m.target,
+      dist: state.userPos ? haversine(state.userPos.lat, state.userPos.lng, m.target.lat, m.target.lng) : null,
+      elapsed: Math.round((Date.now() - m.startTime) / 60000),
+      status: 'abandoned',
+      timestamp: Date.now()
+    });
     state.activeMission = null;
     state.target = null;
     if (state.watchId) { navigator.geolocation.clearWatch(state.watchId); state.watchId = null; }
@@ -954,7 +961,14 @@ function selectProtocol(proto) {
     document.getElementById('maps-btn').classList.remove('visible');
     document.getElementById('dice-bar').classList.remove('visible');
     document.getElementById('arrival').classList.remove('visible');
+    saveState();
+    renderLog();
   }
+
+  state.protocol = proto;
+  saveState();
+  document.querySelectorAll('.proto-btn').forEach(b => b.classList.toggle('active', b.dataset.proto === proto));
+  document.querySelectorAll('.proto-config').forEach(c => c.classList.toggle('active', c.id === `cfg-${proto}`));
 
   // Update engage button text
   const btn = document.getElementById('engage-btn');
