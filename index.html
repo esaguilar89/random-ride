@@ -48,6 +48,49 @@ body {
   padding-bottom: var(--safe-bottom);
 }
 
+/* CRT scanline overlay */
+body::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, 0.15) 0px,
+    rgba(0, 0, 0, 0.15) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* Text glow */
+.nav-btn, .action-btn, .compass-cardinal, .mode-info, .maps-btn {
+  text-shadow: 0 0 8px rgba(0, 255, 65, 0.5);
+}
+
+.action-btn {
+  text-shadow: 0 0 10px rgba(0, 255, 65, 0.6);
+}
+
+/* Flicker animation */
+@keyframes flicker {
+  0%, 100% { opacity: 1; }
+  92% { opacity: 1; }
+  93% { opacity: 0.8; }
+  94% { opacity: 1; }
+  96% { opacity: 0.9; }
+  97% { opacity: 1; }
+}
+
+body { animation: flicker 4s infinite; }
+
+/* Scramble text style */
+.scrambling {
+  color: var(--accent) !important;
+  text-shadow: 0 0 12px rgba(0, 255, 65, 0.8);
+}
+
 .nav {
   display: flex;
   gap: 4px;
@@ -568,7 +611,7 @@ body {
     <div class="target-info" id="h-info"></div>
   </div>
   <button class="action-btn btn-accent" id="h-spin">HASH IT</button>
-  <button class="maps-btn" id="h-maps">📍 OPEN IN GOOGLE MAPS</button>
+  <button class="maps-btn" id="h-maps">OPEN IN GOOGLE MAPS</button>
   <div class="gps-status" id="h-gps">GPS ready</div>
 </div>
 
@@ -596,7 +639,7 @@ body {
     <div class="ride-count" id="f-count"></div>
   </div>
   <button class="action-btn btn-fib" id="f-spin">NEXT POINT</button>
-  <button class="maps-btn" id="f-maps">📍 OPEN IN GOOGLE MAPS</button>
+  <button class="maps-btn" id="f-maps">OPEN IN GOOGLE MAPS</button>
   <div class="gps-status" id="f-gps">GPS ready</div>
   <button class="reset-btn" id="f-reset">Reset spiral</button>
 </div>
@@ -631,7 +674,7 @@ body {
     </div>
   </div>
   <button class="action-btn btn-golden" id="g-spin">NEXT SECTOR</button>
-  <button class="maps-btn" id="g-maps">📍 OPEN IN GOOGLE MAPS</button>
+  <button class="maps-btn" id="g-maps">OPEN IN GOOGLE MAPS</button>
   <div class="gps-status" id="g-gps">GPS ready</div>
   <button class="reset-btn" id="g-reset">Reset sectors</button>
 </div>
@@ -832,6 +875,65 @@ function getLottoNumbers() {
   return currentDraw + ':' + nums.join('-');
 }
 
+// Matrix scramble effect
+const MATRIX_CHARS = '0123456789ABCDEFabcdef.:°\'';
+function scrambleElement(el, finalText, duration = 800) {
+  return new Promise(resolve => {
+    el.classList.add('scrambling');
+    const frames = Math.floor(duration / 50);
+    let frame = 0;
+    const interval = setInterval(() => {
+      let scrambled = '';
+      for (let i = 0; i < finalText.length; i++) {
+        if (finalText[i] === ' ' || finalText[i] === '\n') { scrambled += finalText[i]; continue; }
+        const progress = frame / frames;
+        if (Math.random() < progress) {
+          scrambled += finalText[i];
+        } else {
+          scrambled += MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
+        }
+      }
+      el.textContent = scrambled;
+      frame++;
+      if (frame > frames) {
+        clearInterval(interval);
+        el.textContent = finalText;
+        el.classList.remove('scrambling');
+        resolve();
+      }
+    }, 50);
+  });
+}
+
+function scrambleHTML(el, finalHTML, duration = 800) {
+  return new Promise(resolve => {
+    el.classList.add('scrambling');
+    const plainText = finalHTML.replace(/<[^>]*>/g, '');
+    const frames = Math.floor(duration / 50);
+    let frame = 0;
+    const interval = setInterval(() => {
+      let scrambled = '';
+      for (let i = 0; i < plainText.length; i++) {
+        if (plainText[i] === ' ' || plainText[i] === '\n') { scrambled += plainText[i]; continue; }
+        const progress = frame / frames;
+        if (Math.random() < progress) {
+          scrambled += plainText[i];
+        } else {
+          scrambled += MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
+        }
+      }
+      el.textContent = scrambled;
+      frame++;
+      if (frame > frames) {
+        clearInterval(interval);
+        el.innerHTML = finalHTML;
+        el.classList.remove('scrambling');
+        resolve();
+      }
+    }, 50);
+  });
+}
+
 document.getElementById('h-spin').addEventListener('click', async () => {
   const lottoStr = getLottoNumbers();
   if (!lottoStr) {
@@ -841,7 +943,8 @@ document.getElementById('h-spin').addEventListener('click', async () => {
   }
 
   const btn = document.getElementById('h-spin');
-  btn.disabled = true; btn.textContent = 'HASHING...'; btn.classList.add('locating');
+  btn.disabled = true; btn.classList.add('locating');
+  scrambleElement(btn, 'HASHING...', 400);
   document.getElementById('h-gps').textContent = 'Getting your location...';
   try {
     const pos = await getLocation();
@@ -856,10 +959,15 @@ document.getElementById('h-spin').addEventListener('click', async () => {
     const arrow = document.getElementById('h-arrow');
     arrow.classList.add('visible');
     arrow.style.transform = `translateX(-50%) rotate(${bear}deg)`;
-    document.getElementById('h-text').innerHTML = `<div class="compass-distance">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
-    document.getElementById('h-info').innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div><div class="target-coords">${hTarget.lat.toFixed(5)}, ${hTarget.lng.toFixed(5)}</div><div class="target-coords" style="margin-top:4px;font-size:10px;opacity:0.4">${result.hash.substring(0,16)}</div>`;
+
+    // Scramble the results in
+    const distText = dist.toFixed(1);
+    const coordsText = `${hTarget.lat.toFixed(5)}, ${hTarget.lng.toFixed(5)}`;
+    scrambleElement(document.getElementById('h-text'), `${distText} km away`, 600);
+    await scrambleElement(document.getElementById('h-gps'), `Hash: ${dateStr} · ${lottoStr}`, 500);
+    document.getElementById('h-text').innerHTML = `<div class="compass-distance">${distText}</div><div class="compass-unit">km away</div>`;
+    document.getElementById('h-info').innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div><div class="target-coords">${coordsText}</div><div class="target-coords" style="margin-top:4px;font-size:10px;opacity:0.4">${result.hash.substring(0,16)}</div>`;
     document.getElementById('h-maps').classList.add('visible');
-    document.getElementById('h-gps').textContent = `Hash: ${dateStr} · ${lottoStr}`;
     btn.textContent = 'HASH IT';
 
     if (hWatch) navigator.geolocation.clearWatch(hWatch);
@@ -979,7 +1087,8 @@ updateFibUI();
 
 document.getElementById('f-spin').addEventListener('click', async () => {
   const btn = document.getElementById('f-spin');
-  btn.disabled = true; btn.textContent = 'LOCATING...'; btn.classList.add('locating');
+  btn.disabled = true; btn.classList.add('locating');
+  scrambleElement(btn, 'LOCATING...', 400);
   document.getElementById('f-gps').textContent = 'Getting your location...';
   try {
     const pos = await getLocation();
@@ -1000,17 +1109,19 @@ document.getElementById('f-spin').addEventListener('click', async () => {
     const arrow = document.getElementById('f-arrow');
     arrow.classList.add('visible');
     arrow.style.transform = `translateX(-50%) rotate(${bear}deg)`;
+
+    scrambleElement(document.getElementById('f-text'), `${dist.toFixed(1)} km away`, 600);
+    await scrambleElement(document.getElementById('f-gps'), `Home: ${fibState.homeLat.toFixed(4)}, ${fibState.homeLng.toFixed(4)}`, 500);
     document.getElementById('f-text').innerHTML = `<div class="compass-distance" style="color:var(--fib)">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
     document.getElementById('f-info').innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div><div class="target-coords">${fTarget.lat.toFixed(5)}, ${fTarget.lng.toFixed(5)}</div>`;
     document.getElementById('f-maps').classList.add('visible');
-    document.getElementById('f-gps').textContent = `Home: ${fibState.homeLat.toFixed(4)}, ${fibState.homeLng.toFixed(4)}`;
 
     fibState.points.push({ lat: fTarget.lat, lng: fTarget.lng });
     fibState.step++;
     localStorage.setItem('fibState', JSON.stringify(fibState));
     updateFibUI();
 
-    btn.textContent = 'NEXT POINT';
+    scrambleElement(btn, 'NEXT POINT', 300);
 
     if (fWatch) navigator.geolocation.clearWatch(fWatch);
     fWatch = startWatch(p => {
@@ -1122,7 +1233,8 @@ updateGoldUI();
 
 document.getElementById('g-spin').addEventListener('click', async () => {
   const btn = document.getElementById('g-spin');
-  btn.disabled = true; btn.textContent = 'LOCATING...'; btn.classList.add('locating');
+  btn.disabled = true; btn.classList.add('locating');
+  scrambleElement(btn, 'LOCATING...', 400);
   document.getElementById('g-gps').textContent = 'Getting your location...';
   try {
     const pos = await getLocation();
@@ -1143,17 +1255,19 @@ document.getElementById('g-spin').addEventListener('click', async () => {
     const arrow = document.getElementById('g-arrow');
     arrow.classList.add('visible');
     arrow.style.transform = `translateX(-50%) rotate(${bear}deg)`;
+
+    scrambleElement(document.getElementById('g-text'), `${dist.toFixed(1)} km away`, 600);
+    await scrambleElement(document.getElementById('g-gps'), `Home: ${goldState.homeLat.toFixed(4)}, ${goldState.homeLng.toFixed(4)}`, 500);
     document.getElementById('g-text').innerHTML = `<div class="compass-distance" style="color:var(--golden)">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
     document.getElementById('g-info').innerHTML = `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div><div class="target-coords">${gTarget.lat.toFixed(5)}, ${gTarget.lng.toFixed(5)}</div>`;
     document.getElementById('g-maps').classList.add('visible');
-    document.getElementById('g-gps').textContent = `Home: ${goldState.homeLat.toFixed(4)}, ${goldState.homeLng.toFixed(4)}`;
 
     goldState.points.push({ lat: gTarget.lat, lng: gTarget.lng });
     goldState.step++;
     localStorage.setItem('goldState', JSON.stringify(goldState));
     updateGoldUI();
 
-    btn.textContent = 'NEXT SECTOR';
+    scrambleElement(btn, 'NEXT SECTOR', 300);
 
     if (gWatch) navigator.geolocation.clearWatch(gWatch);
     gWatch = startWatch(p => {
