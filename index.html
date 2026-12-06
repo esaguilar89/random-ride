@@ -941,6 +941,21 @@ function selectProtocol(proto) {
   document.querySelectorAll('.proto-btn').forEach(b => b.classList.toggle('active', b.dataset.proto === proto));
   document.querySelectorAll('.proto-config').forEach(c => c.classList.toggle('active', c.id === `cfg-${proto}`));
 
+  // Clear active mission when switching protocols
+  if (state.activeMission) {
+    state.activeMission = null;
+    state.target = null;
+    if (state.watchId) { navigator.geolocation.clearWatch(state.watchId); state.watchId = null; }
+    document.getElementById('compass').classList.remove('active-target');
+    document.getElementById('arrow').classList.remove('visible');
+    document.getElementById('compass-text').innerHTML = '<div class="compass-idle">SELECT PROTOCOL<br>AND ENGAGE</div>';
+    document.getElementById('target-info').innerHTML = '';
+    document.getElementById('gps-status').textContent = '';
+    document.getElementById('maps-btn').classList.remove('visible');
+    document.getElementById('dice-bar').classList.remove('visible');
+    document.getElementById('arrival').classList.remove('visible');
+  }
+
   // Update engage button text
   const btn = document.getElementById('engage-btn');
   if (proto === 'lotto') scrambleElement(btn, 'ENGAGE', 300);
@@ -1011,9 +1026,9 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
 
     if (state.protocol === 'lotto') {
       // Get lotto numbers from inputs
-      const balls = [...document.querySelectorAll('#lotto-nums .lotto-ball')].map(b => b.value.trim()).filter(v => v);
-      if (balls.length < 2) {
-        document.getElementById('gps-status').textContent = 'Enter lotto numbers first';
+      const balls = [...document.querySelectorAll('#lotto-nums .lotto-ball')].map(b => b.value.trim()).filter(v => v && !isNaN(v));
+      if (balls.length < 6) {
+        document.getElementById('gps-status').textContent = `ENTER ALL 6 NUMBERS (${balls.length}/6)`;
         btn.disabled = false; btn.classList.remove('locating');
         scrambleElement(btn, 'ENGAGE', 300);
         return;
