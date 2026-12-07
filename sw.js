@@ -1,4 +1,4 @@
-const CACHE = 'waypoints-v1';
+const CACHE = 'nullpoint-v1';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
