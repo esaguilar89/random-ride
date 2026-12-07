@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Waypoints</title>
+<title>Nullpoint Protocol</title>
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -40,12 +40,40 @@ body {
   padding-bottom: var(--safe-bottom);
 }
 
+/* Matrix rain background */
+#matrix-rain {
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+.terminal { position: relative; z-index: 1; }
+
+/* Film grain overlay */
+#grain {
+  position: fixed;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  z-index: 9998;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  animation: grain-shift 0.3s steps(3) infinite;
+}
+@keyframes grain-shift {
+  0% { transform: translate(0, 0); }
+  33% { transform: translate(-2px, 1px); }
+  66% { transform: translate(1px, -1px); }
+  100% { transform: translate(0, 0); }
+}
+
 /* CRT scanline overlay */
 body::after {
   content: '';
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.15) 0px, rgba(0,0,0,0.15) 1px, transparent 1px, transparent 3px);
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0px, rgba(0,0,0,0.18) 1px, transparent 1px, transparent 3px);
   pointer-events: none;
   z-index: 9999;
 }
@@ -527,11 +555,13 @@ body { animation: flicker 4s infinite; }
 </head>
 <body>
 
+<div id="grain"></div>
+<canvas id="matrix-rain"></canvas>
 <div class="terminal" id="terminal">
 
   <!-- HEADER -->
   <div class="header">
-    <h1 class="glow">WAYPOINTS</h1>
+    <h1 class="glow">NULLPOINT PROTOCOL</h1>
     <div class="mission-num" id="mission-counter">MISSION #001</div>
   </div>
 
@@ -633,7 +663,7 @@ body { animation: flicker 4s infinite; }
 <!-- SHARE CARD OVERLAY -->
 <div class="share-overlay" id="share-overlay">
   <div class="share-card" id="share-card">
-    <div class="share-title">WAYPOINT REACHED</div>
+    <div class="share-title">NULLPOINT REACHED</div>
     <div class="share-mission" id="share-num">MISSION #001</div>
     <div class="share-details" id="share-details"></div>
     <div class="share-channel">antiparti</div>
@@ -1286,6 +1316,87 @@ document.getElementById('gold-reset').addEventListener('click', () => {
 // INIT
 // ============================================================
 updateMissionCounter();
+
+// ============================================================
+// MATRIX MIDDLE FINGER RAIN (pixel art, slow)
+// ============================================================
+(function() {
+  const canvas = document.getElementById('matrix-rain');
+  const ctx = canvas.getContext('2d');
+  let columns, drops, speeds;
+  const CELL = 20;
+
+  // Draw a pixel-art middle finger (green on transparent) into an offscreen canvas
+  function makeFingerSprite(size) {
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const g = c.getContext('2d');
+    const p = Math.floor(size / 9); // pixel unit
+    g.fillStyle = '#00ff41';
+    // Finger (tall middle column)
+    g.fillRect(4*p, 0*p, p, 5*p);
+    // Knuckle bar
+    g.fillRect(2*p, 5*p, 5*p, p);
+    // Folded fingers
+    g.fillRect(2*p, 6*p, p, 2*p);
+    g.fillRect(6*p, 6*p, p, 2*p);
+    // Palm
+    g.fillRect(3*p, 6*p, 3*p, 2*p);
+    // Wrist
+    g.fillRect(3*p, 8*p, 3*p, p);
+    return c;
+  }
+  const finger = makeFingerSprite(18);
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    columns = Math.floor(canvas.width / CELL);
+    drops = Array(columns).fill(0).map(() => Math.random() * -50);
+    speeds = Array(columns).fill(0).map(() => 0.3 + Math.random() * 0.5);
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  let lastTime = 0;
+  function draw(time) {
+    const delta = time - lastTime;
+    if (delta < 80) { // cap at ~12fps for slow drip feel
+      requestAnimationFrame(draw);
+      return;
+    }
+    lastTime = time;
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    for (let i = 0; i < columns; i++) {
+      const x = i * CELL;
+      const y = drops[i] * CELL;
+
+      if (Math.random() < 0.4) {
+        // Draw pixel finger
+        ctx.globalAlpha = 0.15 + Math.random() * 0.1;
+        ctx.drawImage(finger, x + 1, y);
+        ctx.globalAlpha = 1;
+      } else {
+        // Matrix character
+        ctx.fillStyle = `rgba(0, 255, 65, ${0.08 + Math.random() * 0.08})`;
+        ctx.font = '14px Courier New';
+        const ch = MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
+        ctx.fillText(ch, x + 3, y + 14);
+      }
+
+      drops[i] += speeds[i];
+      if (y > canvas.height && Math.random() > 0.98) {
+        drops[i] = -Math.random() * 20;
+        speeds[i] = 0.3 + Math.random() * 0.5;
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+})();
 
 // === SERVICE WORKER ===
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
