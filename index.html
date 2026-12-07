@@ -641,9 +641,14 @@ body { animation: flicker 4s infinite; }
 
   <!-- ARRIVAL CONFIRMATION -->
   <div class="arrival-zone" id="arrival">
-    <div class="arrival-title">ARRIVAL DETECTED</div>
+    <div class="arrival-title" id="arrival-title">ARRIVAL DETECTED</div>
     <div class="arrival-sub" id="arrival-dist">Within 200m of target</div>
     <button class="confirm-btn glow" id="confirm-btn">CONFIRM ARRIVAL</button>
+  </div>
+  <div class="arrival-zone" id="close-enough" style="display:none">
+    <div class="arrival-title" style="color:#ffaa00">CLOSE ENOUGH?</div>
+    <div class="arrival-sub" id="close-dist">Can't get closer</div>
+    <button class="confirm-btn" id="close-btn" style="border-color:#ffaa00;color:#ffaa00">CONFIRM APPROACH</button>
   </div>
 
   <!-- DICE NAV TOOL -->
@@ -664,7 +669,7 @@ body { animation: flicker 4s infinite; }
 <!-- SHARE CARD OVERLAY -->
 <div class="share-overlay" id="share-overlay">
   <div class="share-card" id="share-card">
-    <div class="share-title">NULLPOINT REACHED</div>
+    <div class="share-title" id="share-title">NULLPOINT REACHED</div>
     <div class="share-mission" id="share-num">MISSION #001</div>
     <div class="share-details" id="share-details"></div>
     <div class="share-channel">antiparti</div>
@@ -940,7 +945,13 @@ function updateCompass(userLat, userLng, targetLat, targetLng) {
   // Arrival detection
   if (dist < 0.2 && state.target) {
     document.getElementById('arrival').classList.add('visible');
+    document.getElementById('close-enough').style.display = 'none';
     document.getElementById('arrival-dist').textContent = `${(dist * 1000).toFixed(0)}m from target`;
+  } else if (dist < 0.5 && state.target) {
+    document.getElementById('close-enough').style.display = 'block';
+    document.getElementById('close-dist').textContent = `${(dist * 1000).toFixed(0)}m — can't get closer?`;
+  } else {
+    document.getElementById('close-enough').style.display = 'none';
   }
 }
 
@@ -1200,6 +1211,7 @@ document.getElementById('confirm-btn').addEventListener('click', () => {
   renderLog();
 
   // Show share card
+  document.getElementById('share-title').textContent = 'NULLPOINT REACHED';
   document.getElementById('share-num').textContent = `MISSION ${missionId(mission.id)}`;
   document.getElementById('share-details').innerHTML =
     `PROTOCOL: ${mission.protocol}<br>
@@ -1227,6 +1239,56 @@ document.getElementById('confirm-btn').addEventListener('click', () => {
   updateMissionCounter();
 
   if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]);
+});
+
+// CLOSE ENOUGH (approach within 500m but can't reach)
+document.getElementById('close-btn').addEventListener('click', () => {
+  if (!state.activeMission) return;
+
+  const mission = state.activeMission;
+  const dist = haversine(state.userPos.lat, state.userPos.lng, mission.target.lat, mission.target.lng);
+  const elapsed = Math.round((Date.now() - mission.startTime) / 60000);
+
+  state.log.unshift({
+    id: mission.id,
+    protocol: mission.protocol,
+    target: mission.target,
+    dist: dist,
+    elapsed: elapsed,
+    status: 'approached',
+    timestamp: Date.now()
+  });
+  saveState();
+  renderLog();
+
+  document.getElementById('share-title').textContent = 'NULLPOINT APPROACHED';
+  document.getElementById('share-num').textContent = `MISSION ${missionId(mission.id)}`;
+  document.getElementById('share-details').innerHTML =
+    `PROTOCOL: ${mission.protocol}<br>
+     TARGET: ${mission.target.lat.toFixed(5)}, ${mission.target.lng.toFixed(5)}<br>
+     DISTANCE: ${haversine(mission.startPos.lat, mission.startPos.lng, mission.target.lat, mission.target.lng).toFixed(1)} km<br>
+     TIME: ${elapsed} min<br>
+     CLOSEST: ${(dist * 1000).toFixed(0)}m<br>
+     STATUS: APPROACHED`;
+  document.getElementById('share-overlay').classList.add('visible');
+
+  state.activeMission = null;
+  state.target = null;
+  document.getElementById('close-enough').style.display = 'none';
+  document.getElementById('arrival').classList.remove('visible');
+  document.getElementById('compass').classList.remove('active-target');
+  document.getElementById('arrow').classList.remove('visible');
+  document.getElementById('compass-text').innerHTML = '<div class="compass-idle">NULLPOINT<br>APPROACHED</div>';
+  document.getElementById('target-info').innerHTML = '';
+  document.getElementById('maps-btn').classList.remove('visible');
+  document.getElementById('dice-bar').classList.remove('visible');
+
+  const proto = state.protocol;
+  const label = proto === 'lotto' ? 'ENGAGE' : proto === 'fib' ? 'NEXT POINT' : 'NEXT SECTOR';
+  scrambleElement(document.getElementById('engage-btn'), label, 300);
+  updateMissionCounter();
+
+  if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
 });
 
 // ============================================================
@@ -1291,8 +1353,11 @@ document.getElementById('clear-log').addEventListener('click', () => {
   const input = prompt(`Type ${code} to confirm clearing all mission logs:`);
   if (input && parseInt(input) === code) {
     state.log = [];
+    state.missionCount = 0;
     localStorage.setItem('wp_log', '[]');
+    localStorage.setItem('wp_missions', '0');
     renderLog();
+    updateMissionCounter();
     document.getElementById('clear-log').style.display = 'none';
   }
 });
