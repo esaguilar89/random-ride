@@ -1324,29 +1324,52 @@ updateMissionCounter();
   const canvas = document.getElementById('matrix-rain');
   const ctx = canvas.getContext('2d');
   let columns, drops, speeds;
-  const CELL = 20;
+  const CELL = 30;
 
-  // Draw a pixel-art middle finger (green on transparent) into an offscreen canvas
+  // Draw a pixel-art middle finger OUTLINE (green line art on transparent)
   function makeFingerSprite(size) {
     const c = document.createElement('canvas');
     c.width = size; c.height = size;
     const g = c.getContext('2d');
-    const p = Math.floor(size / 9); // pixel unit
+    const p = Math.floor(size / 14);
     g.fillStyle = '#00ff41';
-    // Finger (tall middle column)
-    g.fillRect(4*p, 0*p, p, 5*p);
-    // Knuckle bar
-    g.fillRect(2*p, 5*p, 5*p, p);
-    // Folded fingers
-    g.fillRect(2*p, 6*p, p, 2*p);
-    g.fillRect(6*p, 6*p, p, 2*p);
-    // Palm
-    g.fillRect(3*p, 6*p, 3*p, 2*p);
-    // Wrist
-    g.fillRect(3*p, 8*p, 3*p, p);
+    const px = (x,y) => g.fillRect(x*p, y*p, p, p);
+
+    // Fingertip
+    px(6,0); px(7,0);
+    // Nail line
+    px(6,1); px(7,1);
+    // Middle finger sides
+    px(5,0); px(5,1); px(5,2); px(5,3); px(5,4); px(5,5); px(5,6);
+    px(8,0); px(8,1); px(8,2); px(8,3); px(8,4); px(8,5); px(8,6);
+
+    // Folded index finger (left bump)
+    px(3,6); px(4,6);
+    px(2,6); px(2,7); px(2,8);
+    px(3,9); px(4,9);
+    // Folded ring+pinky (right bump)
+    px(9,6); px(10,6);
+    px(11,6); px(11,7); px(11,8);
+    px(10,9); px(9,9);
+    // Pinky bump
+    px(12,7); px(12,8); px(12,9);
+
+    // Thumb (sticking out left)
+    px(1,8); px(0,9); px(0,10); px(1,11); px(2,11);
+
+    // Palm sides
+    px(2,9); px(2,10);
+    px(10,10); px(10,11);
+
+    // Wrist sides
+    px(3,11); px(3,12);
+    px(9,12);
+    // Wrist bottom
+    px(4,13); px(5,13); px(6,13); px(7,13); px(8,13); px(9,13);
+
     return c;
   }
-  const finger = makeFingerSprite(18);
+  const finger = makeFingerSprite(28);
 
   function resize() {
     canvas.width = window.innerWidth;
@@ -1374,10 +1397,13 @@ updateMissionCounter();
       const x = i * CELL;
       const y = drops[i] * CELL;
 
-      if (Math.random() < 0.4) {
-        // Draw pixel finger
-        ctx.globalAlpha = 0.15 + Math.random() * 0.1;
+      if (Math.random() < 0.55) {
+        // Draw pixel finger + text
+        ctx.globalAlpha = 0.18 + Math.random() * 0.12;
         ctx.drawImage(finger, x + 1, y);
+        ctx.font = '9px Courier New';
+        ctx.fillStyle = '#00ff41';
+        ctx.fillText('fck u', x, y + 32);
         ctx.globalAlpha = 1;
       } else {
         // Matrix character
