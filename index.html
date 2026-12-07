@@ -710,14 +710,20 @@ function destPoint(lat, lng, bearing, distKm) {
 }
 
 function isInWater(lat, lng) {
-  // Manila Bay
-  if (lat >= 14.35 && lat <= 14.75 && lng >= 120.85 && lng <= 120.95 && lng < 120.95) {
-    if (lat < 14.55 && lng < 120.93) return true;
+  // Manila Bay — refined coastal shape
+  // Southern bay (Cavite coast up to Pasay)
+  if (lat >= 14.35 && lat <= 14.52 && lng <= 120.94) {
+    if (lng < 120.91) return true; // clearly in bay
+    if (lng < 120.94 && lat < 14.48) return true; // coastal strip
   }
-  // Laguna Lake
-  if (lat >= 14.2 && lat <= 14.58 && lng >= 121.0 && lng <= 121.3) {
-    const cx = 121.15, cy = 14.39;
-    if (Math.pow((lng-cx)/0.15, 2) + Math.pow((lat-cy)/0.19, 2) < 1) return true;
+  // Northern bay (Manila port up to Navotas)
+  if (lat >= 14.52 && lat <= 14.72 && lng <= 120.93) {
+    if (lng < 120.91) return true;
+  }
+  // Laguna Lake — tighter ellipse
+  if (lat >= 14.2 && lat <= 14.58 && lng >= 121.02 && lng <= 121.28) {
+    const cx = 121.15, cy = 14.38;
+    if (Math.pow((lng - cx) / 0.13, 2) + Math.pow((lat - cy) / 0.18, 2) < 1) return true;
   }
   return false;
 }
@@ -922,7 +928,8 @@ function updateCompass(userLat, userLng, targetLat, targetLng) {
     `<div class="compass-distance">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
   document.getElementById('target-info').innerHTML =
     `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div>
-     <div class="target-coords">${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}</div>`;
+     <div class="target-coords">YOU: ${userLat.toFixed(5)}, ${userLng.toFixed(5)}</div>
+     <div class="target-coords">TGT: ${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}</div>`;
 
   // Arrival detection
   if (dist < 0.2 && state.target) {
@@ -1134,8 +1141,7 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
     document.getElementById('arrival').classList.remove('visible');
 
     // GPS status
-    await scrambleElement(document.getElementById('gps-status'),
-      `${state.userPos.lat.toFixed(4)}, ${state.userPos.lng.toFixed(4)}`, 400);
+    document.getElementById('gps-status').textContent = 'GPS LOCKED';
 
     // Engage button becomes "new mission"
     scrambleElement(btn, 'NEW MISSION', 300);
@@ -1323,53 +1329,9 @@ updateMissionCounter();
 (function() {
   const canvas = document.getElementById('matrix-rain');
   const ctx = canvas.getContext('2d');
-  let columns, drops, speeds;
-  const CELL = 30;
-
-  // Draw a pixel-art middle finger OUTLINE (green line art on transparent)
-  function makeFingerSprite(size) {
-    const c = document.createElement('canvas');
-    c.width = size; c.height = size;
-    const g = c.getContext('2d');
-    const p = Math.floor(size / 14);
-    g.fillStyle = '#00ff41';
-    const px = (x,y) => g.fillRect(x*p, y*p, p, p);
-
-    // Fingertip
-    px(6,0); px(7,0);
-    // Nail line
-    px(6,1); px(7,1);
-    // Middle finger sides
-    px(5,0); px(5,1); px(5,2); px(5,3); px(5,4); px(5,5); px(5,6);
-    px(8,0); px(8,1); px(8,2); px(8,3); px(8,4); px(8,5); px(8,6);
-
-    // Folded index finger (left bump)
-    px(3,6); px(4,6);
-    px(2,6); px(2,7); px(2,8);
-    px(3,9); px(4,9);
-    // Folded ring+pinky (right bump)
-    px(9,6); px(10,6);
-    px(11,6); px(11,7); px(11,8);
-    px(10,9); px(9,9);
-    // Pinky bump
-    px(12,7); px(12,8); px(12,9);
-
-    // Thumb (sticking out left)
-    px(1,8); px(0,9); px(0,10); px(1,11); px(2,11);
-
-    // Palm sides
-    px(2,9); px(2,10);
-    px(10,10); px(10,11);
-
-    // Wrist sides
-    px(3,11); px(3,12);
-    px(9,12);
-    // Wrist bottom
-    px(4,13); px(5,13); px(6,13); px(7,13); px(8,13); px(9,13);
-
-    return c;
-  }
-  const finger = makeFingerSprite(28);
+  let columns, drops, speeds, colMode, ulolIdx;
+  const CELL = 16;
+  const ULOL = ['u','l','o','l'];
 
   function resize() {
     canvas.width = window.innerWidth;
@@ -1377,6 +1339,9 @@ updateMissionCounter();
     columns = Math.floor(canvas.width / CELL);
     drops = Array(columns).fill(0).map(() => Math.random() * -50);
     speeds = Array(columns).fill(0).map(() => 0.3 + Math.random() * 0.5);
+    // ~15% of columns spell "ulol", rest are random 0/1
+    colMode = Array(columns).fill(0).map(() => Math.random() < 0.15 ? 'ulol' : 'bin');
+    ulolIdx = Array(columns).fill(0).map(() => Math.floor(Math.random() * 4));
   }
   resize();
   window.addEventListener('resize', resize);
@@ -1397,24 +1362,23 @@ updateMissionCounter();
       const x = i * CELL;
       const y = drops[i] * CELL;
 
-      if (Math.random() < 0.55) {
-        // Draw pixel finger + text
-        ctx.globalAlpha = 0.18 + Math.random() * 0.12;
-        ctx.drawImage(finger, x + 1, y);
-        ctx.font = '9px Courier New';
-        ctx.fillStyle = '#00ff41';
-        ctx.fillText('fck u', x, y + 32);
-        ctx.globalAlpha = 1;
+      ctx.font = '14px Courier New';
+      if (colMode[i] === 'ulol') {
+        // Spell u-l-o-l vertically, same alpha as the binary so it blends
+        const letter = ULOL[ulolIdx[i] % 4];
+        ctx.fillStyle = `rgba(0, 255, 65, ${0.1 + Math.random() * 0.12})`;
+        ctx.fillText(letter, x + 3, y + 14);
+        ulolIdx[i] = (ulolIdx[i] + 1) % 4;
       } else {
-        // Matrix character
-        ctx.fillStyle = `rgba(0, 255, 65, ${0.08 + Math.random() * 0.08})`;
-        ctx.font = '14px Courier New';
-        const ch = MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
-        ctx.fillText(ch, x + 3, y + 14);
+        // Random binary
+        ctx.fillStyle = `rgba(0, 255, 65, ${0.1 + Math.random() * 0.12})`;
+        ctx.fillText(Math.random() < 0.5 ? '0' : '1', x + 3, y + 14);
       }
 
       drops[i] += speeds[i];
       if (y > canvas.height && Math.random() > 0.98) {
+        // Re-roll mode on reset so ulol columns move around
+        colMode[i] = Math.random() < 0.15 ? 'ulol' : 'bin';
         drops[i] = -Math.random() * 20;
         speeds[i] = 0.3 + Math.random() * 0.5;
       }
