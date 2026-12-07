@@ -41,13 +41,6 @@ body {
 }
 
 /* Matrix rain background */
-#matrix-rain {
-  position: fixed;
-  top: 0; left: 0;
-  width: 100%; height: 100%;
-  z-index: 0;
-  pointer-events: none;
-}
 .terminal { position: relative; z-index: 1; }
 
 /* Film grain overlay */
@@ -57,9 +50,8 @@ body {
   width: 200%; height: 200%;
   z-index: 9998;
   pointer-events: none;
-  opacity: 0.08;
+  opacity: 0.12;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-  animation: grain-shift 0.3s steps(3) infinite;
 }
 @keyframes grain-shift {
   0% { transform: translate(0, 0); }
@@ -82,16 +74,50 @@ body::after {
 .glow { text-shadow: 0 0 8px rgba(0,255,65,0.5); }
 .glow-strong { text-shadow: 0 0 12px rgba(0,255,65,0.7); }
 
-/* Flicker */
+/* Flicker — erratic CRT */
 @keyframes flicker {
-  0%, 100% { opacity: 1; }
-  92% { opacity: 1; }
-  93% { opacity: 0.8; }
-  94% { opacity: 1; }
-  96% { opacity: 0.9; }
-  97% { opacity: 1; }
+  0% { opacity: 1; }
+  3% { opacity: 0.4; }
+  4% { opacity: 1; }
+  7% { opacity: 0.85; }
+  8% { opacity: 1; }
+  18% { opacity: 1; }
+  19% { opacity: 0.6; }
+  20% { opacity: 1; }
+  35% { opacity: 1; }
+  36% { opacity: 0.3; }
+  36.5% { opacity: 1; }
+  37% { opacity: 0.7; }
+  38% { opacity: 1; }
+  55% { opacity: 1; }
+  56% { opacity: 0.5; }
+  56.5% { opacity: 0.9; }
+  57% { opacity: 0.4; }
+  58% { opacity: 1; }
+  72% { opacity: 1; }
+  73% { opacity: 0.65; }
+  74% { opacity: 1; }
+  88% { opacity: 1; }
+  89% { opacity: 0.3; }
+  89.5% { opacity: 0.8; }
+  90% { opacity: 0.5; }
+  91% { opacity: 1; }
+  100% { opacity: 1; }
 }
-body { animation: flicker 4s infinite; }
+#matrix-rain { animation: flicker 2.5s infinite; }
+#grain { animation: flicker 3s infinite reverse, grain-shift 0.15s steps(4) infinite; }
+
+/* Horizontal glitch bar */
+@keyframes hglitch {
+  0%, 100% { clip-path: none; }
+  15% { clip-path: inset(42% 0 54% 0); transform: translateX(-3px); }
+  15.5% { clip-path: none; transform: none; }
+  45% { clip-path: inset(78% 0 18% 0); transform: translateX(4px); }
+  45.5% { clip-path: none; transform: none; }
+  72% { clip-path: inset(10% 0 85% 0); transform: translateX(-2px); }
+  72.5% { clip-path: none; transform: none; }
+}
+.terminal { animation: hglitch 6s infinite; }
 
 /* Scramble */
 .scrambling { color: var(--accent) !important; text-shadow: 0 0 12px rgba(0,255,65,0.8); }
@@ -555,8 +581,8 @@ body { animation: flicker 4s infinite; }
 </head>
 <body>
 
+<canvas id="matrix-rain" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none"></canvas>
 <div id="grain"></div>
-<canvas id="matrix-rain"></canvas>
 <div class="terminal" id="terminal">
 
   <!-- HEADER -->
@@ -567,7 +593,7 @@ body { animation: flicker 4s infinite; }
 
   <!-- PROTOCOL SELECTOR -->
   <div class="protocol-selector" id="proto-sel">
-    <button class="proto-btn active" data-proto="lotto">LOTTO HASH</button>
+    <button class="proto-btn active" data-proto="lotto">6D HASH</button>
     <button class="proto-btn" data-proto="fib">FIBONACCI</button>
     <button class="proto-btn" data-proto="golden">GOLDEN</button>
   </div>
@@ -641,9 +667,14 @@ body { animation: flicker 4s infinite; }
 
   <!-- ARRIVAL CONFIRMATION -->
   <div class="arrival-zone" id="arrival">
-    <div class="arrival-title">ARRIVAL DETECTED</div>
+    <div class="arrival-title" id="arrival-title">ARRIVAL DETECTED</div>
     <div class="arrival-sub" id="arrival-dist">Within 200m of target</div>
     <button class="confirm-btn glow" id="confirm-btn">CONFIRM ARRIVAL</button>
+  </div>
+  <div class="arrival-zone" id="close-enough" style="display:none">
+    <div class="arrival-title" style="color:#ffaa00">CLOSE ENOUGH?</div>
+    <div class="arrival-sub" id="close-dist">Can't get closer</div>
+    <button class="confirm-btn" id="close-btn" style="border-color:#ffaa00;color:#ffaa00">CONFIRM APPROACH</button>
   </div>
 
   <!-- DICE NAV TOOL -->
@@ -657,13 +688,14 @@ body { animation: flicker 4s infinite; }
   <!-- MISSION LOG -->
   <button class="log-toggle" id="log-toggle">MISSION LOG</button>
   <div class="mission-log" id="mission-log"></div>
+  <button class="log-toggle" id="clear-log" style="display:none;font-size:10px;margin-top:4px;color:#ff4444;border-color:#ff4444">CLEAR LOG</button>
 
 </div>
 
 <!-- SHARE CARD OVERLAY -->
 <div class="share-overlay" id="share-overlay">
   <div class="share-card" id="share-card">
-    <div class="share-title">NULLPOINT REACHED</div>
+    <div class="share-title" id="share-title">NULLPOINT REACHED</div>
     <div class="share-mission" id="share-num">MISSION #001</div>
     <div class="share-details" id="share-details"></div>
     <div class="share-channel">antiparti</div>
@@ -710,31 +742,42 @@ function destPoint(lat, lng, bearing, distKm) {
 }
 
 function isInWater(lat, lng) {
-  // Manila Bay
-  if (lat >= 14.35 && lat <= 14.75 && lng >= 120.85 && lng <= 120.95 && lng < 120.95) {
-    if (lat < 14.55 && lng < 120.93) return true;
+  // Manila Bay — refined coastal shape
+  // Southern bay (Cavite coast up to Pasay)
+  if (lat >= 14.35 && lat <= 14.52 && lng <= 120.94) {
+    if (lng < 120.91) return true; // clearly in bay
+    if (lng < 120.94 && lat < 14.48) return true; // coastal strip
   }
-  // Laguna Lake
-  if (lat >= 14.2 && lat <= 14.58 && lng >= 121.0 && lng <= 121.3) {
-    const cx = 121.15, cy = 14.39;
-    if (Math.pow((lng-cx)/0.15, 2) + Math.pow((lat-cy)/0.19, 2) < 1) return true;
+  // Northern bay (Manila port up to Navotas)
+  if (lat >= 14.52 && lat <= 14.72 && lng <= 120.93) {
+    if (lng < 120.91) return true;
+  }
+  // Laguna Lake — tighter ellipse
+  if (lat >= 14.2 && lat <= 14.58 && lng >= 121.02 && lng <= 121.28) {
+    const cx = 121.15, cy = 14.38;
+    if (Math.pow((lng - cx) / 0.13, 2) + Math.pow((lat - cy) / 0.18, 2) < 1) return true;
   }
   return false;
 }
 
-// ORIGINAL geohash — fixed Metro Manila box, clean and verifiable
-function geohashCoords(dateString, lottoString) {
+// 6D HASH — generates point relative to current position within ~15km radius
+function geohashCoords(dateString, lottoString, userLat, userLng) {
   const input = dateString + '-' + lottoString;
   const hash = md5(input);
-  const latFrac = parseInt(hash.substring(0, 8), 16) / 0xFFFFFFFF;
-  const lngFrac = parseInt(hash.substring(16, 24), 16) / 0xFFFFFFFF;
-  const lat = 14.3 + latFrac * 0.5;
-  const lng = 120.9 + lngFrac * 0.3;
-  if (isInWater(lat, lng)) {
-    const nudge = parseInt(hash.substring(8, 12), 16) / 0xFFFF;
-    return { lat: 14.3 + nudge * 0.5, lng: 121.0 + (1 - nudge) * 0.15, hash };
+  const distFrac = parseInt(hash.substring(0, 8), 16) / 0xFFFFFFFF;
+  const angleFrac = parseInt(hash.substring(16, 24), 16) / 0xFFFFFFFF;
+  const dist = 1 + distFrac * 14; // 1–15 km
+  const angle = angleFrac * 360;
+  const pt = destPoint(userLat, userLng, dist, angle);
+  if (isInWater(pt.lat, pt.lng)) {
+    // Rotate 90° and try shorter distance
+    const pt2 = destPoint(userLat, userLng, dist * 0.6, (angle + 90) % 360);
+    if (!isInWater(pt2.lat, pt2.lng)) return { lat: pt2.lat, lng: pt2.lng, hash };
+    // Rotate 180°
+    const pt3 = destPoint(userLat, userLng, dist * 0.5, (angle + 180) % 360);
+    return { lat: pt3.lat, lng: pt3.lng, hash };
   }
-  return { lat, lng, hash };
+  return { lat: pt.lat, lng: pt.lng, hash };
 }
 
 function getLocation() {
@@ -922,12 +965,19 @@ function updateCompass(userLat, userLng, targetLat, targetLng) {
     `<div class="compass-distance">${dist.toFixed(1)}</div><div class="compass-unit">km away</div>`;
   document.getElementById('target-info').innerHTML =
     `<div class="target-bearing">${bearingToCardinal(bear)} · ${Math.round(bear)}°</div>
-     <div class="target-coords">${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}</div>`;
+     <div class="target-coords">YOU: ${userLat.toFixed(5)}, ${userLng.toFixed(5)}</div>
+     <div class="target-coords">TGT: ${targetLat.toFixed(5)}, ${targetLng.toFixed(5)}</div>`;
 
   // Arrival detection
   if (dist < 0.2 && state.target) {
     document.getElementById('arrival').classList.add('visible');
+    document.getElementById('close-enough').style.display = 'none';
     document.getElementById('arrival-dist').textContent = `${(dist * 1000).toFixed(0)}m from target`;
+  } else if (dist < 0.5 && state.target) {
+    document.getElementById('close-enough').style.display = 'block';
+    document.getElementById('close-dist').textContent = `${(dist * 1000).toFixed(0)}m — can't get closer?`;
+  } else {
+    document.getElementById('close-enough').style.display = 'none';
   }
 }
 
@@ -1079,9 +1129,9 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
       }
       const today = new Date().toISOString().split('T')[0];
       const lottoStr = balls.sort((a,b) => a-b).join('-');
-      const result = geohashCoords(today, lottoStr);
+      const result = geohashCoords(today, lottoStr, state.userPos.lat, state.userPos.lng);
       target = { lat: result.lat, lng: result.lng };
-      protoLabel = `LOTTO ${selectedDraw}`;
+      protoLabel = `6D ${selectedDraw}`;
 
     } else if (state.protocol === 'fib') {
       if (!state.fibState.homeLat) {
@@ -1134,8 +1184,7 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
     document.getElementById('arrival').classList.remove('visible');
 
     // GPS status
-    await scrambleElement(document.getElementById('gps-status'),
-      `${state.userPos.lat.toFixed(4)}, ${state.userPos.lng.toFixed(4)}`, 400);
+    document.getElementById('gps-status').textContent = 'GPS LOCKED';
 
     // Engage button becomes "new mission"
     scrambleElement(btn, 'NEW MISSION', 300);
@@ -1188,6 +1237,7 @@ document.getElementById('confirm-btn').addEventListener('click', () => {
   renderLog();
 
   // Show share card
+  document.getElementById('share-title').textContent = 'NULLPOINT REACHED';
   document.getElementById('share-num').textContent = `MISSION ${missionId(mission.id)}`;
   document.getElementById('share-details').innerHTML =
     `PROTOCOL: ${mission.protocol}<br>
@@ -1215,6 +1265,56 @@ document.getElementById('confirm-btn').addEventListener('click', () => {
   updateMissionCounter();
 
   if (navigator.vibrate) navigator.vibrate([100, 50, 100, 50, 200]);
+});
+
+// CLOSE ENOUGH (approach within 500m but can't reach)
+document.getElementById('close-btn').addEventListener('click', () => {
+  if (!state.activeMission) return;
+
+  const mission = state.activeMission;
+  const dist = haversine(state.userPos.lat, state.userPos.lng, mission.target.lat, mission.target.lng);
+  const elapsed = Math.round((Date.now() - mission.startTime) / 60000);
+
+  state.log.unshift({
+    id: mission.id,
+    protocol: mission.protocol,
+    target: mission.target,
+    dist: dist,
+    elapsed: elapsed,
+    status: 'approached',
+    timestamp: Date.now()
+  });
+  saveState();
+  renderLog();
+
+  document.getElementById('share-title').textContent = 'NULLPOINT APPROACHED';
+  document.getElementById('share-num').textContent = `MISSION ${missionId(mission.id)}`;
+  document.getElementById('share-details').innerHTML =
+    `PROTOCOL: ${mission.protocol}<br>
+     TARGET: ${mission.target.lat.toFixed(5)}, ${mission.target.lng.toFixed(5)}<br>
+     DISTANCE: ${haversine(mission.startPos.lat, mission.startPos.lng, mission.target.lat, mission.target.lng).toFixed(1)} km<br>
+     TIME: ${elapsed} min<br>
+     CLOSEST: ${(dist * 1000).toFixed(0)}m<br>
+     STATUS: APPROACHED`;
+  document.getElementById('share-overlay').classList.add('visible');
+
+  state.activeMission = null;
+  state.target = null;
+  document.getElementById('close-enough').style.display = 'none';
+  document.getElementById('arrival').classList.remove('visible');
+  document.getElementById('compass').classList.remove('active-target');
+  document.getElementById('arrow').classList.remove('visible');
+  document.getElementById('compass-text').innerHTML = '<div class="compass-idle">NULLPOINT<br>APPROACHED</div>';
+  document.getElementById('target-info').innerHTML = '';
+  document.getElementById('maps-btn').classList.remove('visible');
+  document.getElementById('dice-bar').classList.remove('visible');
+
+  const proto = state.protocol;
+  const label = proto === 'lotto' ? 'ENGAGE' : proto === 'fib' ? 'NEXT POINT' : 'NEXT SECTOR';
+  scrambleElement(document.getElementById('engage-btn'), label, 300);
+  updateMissionCounter();
+
+  if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
 });
 
 // ============================================================
@@ -1271,6 +1371,21 @@ document.getElementById('log-toggle').addEventListener('click', () => {
   logOpen = !logOpen;
   document.getElementById('mission-log').classList.toggle('visible', logOpen);
   document.getElementById('log-toggle').textContent = logOpen ? 'HIDE LOG' : 'MISSION LOG';
+  document.getElementById('clear-log').style.display = (logOpen && state.log.length > 0) ? 'block' : 'none';
+});
+
+document.getElementById('clear-log').addEventListener('click', () => {
+  const code = Math.floor(1000 + Math.random() * 9000);
+  const input = prompt(`Type ${code} to confirm clearing all mission logs:`);
+  if (input && parseInt(input) === code) {
+    state.log = [];
+    state.missionCount = 0;
+    localStorage.setItem('wp_log', '[]');
+    localStorage.setItem('wp_missions', '0');
+    renderLog();
+    updateMissionCounter();
+    document.getElementById('clear-log').style.display = 'none';
+  }
 });
 
 function renderLog() {
@@ -1317,80 +1432,55 @@ document.getElementById('gold-reset').addEventListener('click', () => {
 // ============================================================
 updateMissionCounter();
 
+
 // ============================================================
-// MATRIX MIDDLE FINGER RAIN (pixel art, slow)
+// ULOL RAIN
 // ============================================================
 (function() {
   const canvas = document.getElementById('matrix-rain');
   const ctx = canvas.getContext('2d');
   let columns, drops, speeds;
-  const CELL = 20;
-
-  // Draw a pixel-art middle finger (green on transparent) into an offscreen canvas
-  function makeFingerSprite(size) {
-    const c = document.createElement('canvas');
-    c.width = size; c.height = size;
-    const g = c.getContext('2d');
-    const p = Math.floor(size / 9); // pixel unit
-    g.fillStyle = '#00ff41';
-    // Finger (tall middle column)
-    g.fillRect(4*p, 0*p, p, 5*p);
-    // Knuckle bar
-    g.fillRect(2*p, 5*p, 5*p, p);
-    // Folded fingers
-    g.fillRect(2*p, 6*p, p, 2*p);
-    g.fillRect(6*p, 6*p, p, 2*p);
-    // Palm
-    g.fillRect(3*p, 6*p, 3*p, 2*p);
-    // Wrist
-    g.fillRect(3*p, 8*p, 3*p, p);
-    return c;
-  }
-  const finger = makeFingerSprite(18);
+  const CELL = 18;
+  const ULOL = ['U','L','O','L'];
 
   function resize() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
     columns = Math.floor(canvas.width / CELL);
     drops = Array(columns).fill(0).map(() => Math.random() * -50);
-    speeds = Array(columns).fill(0).map(() => 0.3 + Math.random() * 0.5);
+    speeds = Array(columns).fill(0).map(() => 0.15 + Math.random() * 0.25);
+    charIdx = Array(columns).fill(0).map(() => Math.floor(Math.random() * 4));
   }
+  let charIdx;
   resize();
   window.addEventListener('resize', resize);
 
   let lastTime = 0;
   function draw(time) {
     const delta = time - lastTime;
-    if (delta < 80) { // cap at ~12fps for slow drip feel
+    if (delta < 120) { // ~8fps for slow readable drip
       requestAnimationFrame(draw);
       return;
     }
     lastTime = time;
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     for (let i = 0; i < columns; i++) {
       const x = i * CELL;
       const y = drops[i] * CELL;
 
-      if (Math.random() < 0.4) {
-        // Draw pixel finger
-        ctx.globalAlpha = 0.15 + Math.random() * 0.1;
-        ctx.drawImage(finger, x + 1, y);
-        ctx.globalAlpha = 1;
-      } else {
-        // Matrix character
-        ctx.fillStyle = `rgba(0, 255, 65, ${0.08 + Math.random() * 0.08})`;
-        ctx.font = '14px Courier New';
-        const ch = MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
-        ctx.fillText(ch, x + 3, y + 14);
-      }
+      const letter = ULOL[charIdx[i] % 4];
+      ctx.fillStyle = `rgba(0, 255, 65, ${0.08 + Math.random() * 0.1})`;
+      ctx.font = '15px Courier New';
+      ctx.fillText(letter, x + 2, y + 15);
+      charIdx[i] = (charIdx[i] + 1) % 4;
 
       drops[i] += speeds[i];
       if (y > canvas.height && Math.random() > 0.98) {
         drops[i] = -Math.random() * 20;
-        speeds[i] = 0.3 + Math.random() * 0.5;
+        speeds[i] = 0.15 + Math.random() * 0.25;
       }
     }
     requestAnimationFrame(draw);
