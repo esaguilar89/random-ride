@@ -193,15 +193,11 @@ body { animation: crt-flicker 10s infinite; }
 .lotto-ball::-webkit-inner-spin-button { -webkit-appearance: none; }
 .lotto-ball:focus { border-color: var(--accent); }
 
-/* DOS underscore cursor — handled via JS overlay */
-.dos-cursor {
-  position: absolute;
-  color: var(--accent);
-  font-weight: 700;
-  pointer-events: none;
-  animation: blink-underscore 1s step-end infinite;
+/* DOS underscore cursor */
+input, textarea {
+  caret-color: var(--accent);
+  caret-shape: underscore;
 }
-@keyframes blink-underscore { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
 
 .radius-row {
   display: flex;
@@ -1438,41 +1434,6 @@ updateMissionCounter();
 
 
 // === SERVICE WORKER ===
-// === DOS UNDERSCORE CURSOR ===
-(function() {
-  const cursor = document.createElement('span');
-  cursor.className = 'dos-cursor';
-  cursor.textContent = '_';
-  cursor.style.display = 'none';
-  document.body.appendChild(cursor);
-
-  function positionCursor(input) {
-    const rect = input.getBoundingClientRect();
-    const style = getComputedStyle(input);
-    const fontSize = parseFloat(style.fontSize);
-    // measure text width
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    ctx.font = style.font;
-    const textW = ctx.measureText(input.value).width;
-    // center-aligned input: offset from center
-    const inputW = rect.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const startX = rect.left + (inputW - textW) / 2 + parseFloat(style.paddingLeft);
-    cursor.style.left = (startX + textW) + 'px';
-    cursor.style.top = (rect.top + (rect.height - fontSize) / 2) + 'px';
-    cursor.style.fontSize = fontSize + 'px';
-    cursor.style.fontFamily = style.fontFamily;
-    cursor.style.display = 'block';
-  }
-
-  document.addEventListener('focusin', e => {
-    if (e.target.matches('input, textarea')) positionCursor(e.target);
-  });
-  document.addEventListener('input', e => {
-    if (e.target.matches('input, textarea')) positionCursor(e.target);
-  });
-  document.addEventListener('focusout', () => { cursor.style.display = 'none'; });
-})();
 
 // === SERVICE WORKER ===
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
