@@ -1,11 +1,12 @@
 {
   "name": "Nullpoint Protocol",
-  "short_name": "Nullpoint",
+  "short_name": "NULLPOINT_",
   "description": "Coordinate generation terminal",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#000000",
-  "theme_color": "#000000",
+  "background_color": "#0a0800",
+  "theme_color": "#0a0800",
   "orientation": "portrait",
   "icons": [
     {
