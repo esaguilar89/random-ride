@@ -41,13 +41,6 @@ body {
 }
 
 /* Matrix rain background */
-#matrix-rain {
-  position: fixed;
-  top: 0; left: 0;
-  width: 100%; height: 100%;
-  z-index: 0;
-  pointer-events: none;
-}
 .terminal { position: relative; z-index: 1; }
 
 /* Film grain overlay */
@@ -57,9 +50,8 @@ body {
   width: 200%; height: 200%;
   z-index: 9998;
   pointer-events: none;
-  opacity: 0.08;
+  opacity: 0.12;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
-  animation: grain-shift 0.3s steps(3) infinite;
 }
 @keyframes grain-shift {
   0% { transform: translate(0, 0); }
@@ -82,16 +74,50 @@ body::after {
 .glow { text-shadow: 0 0 8px rgba(0,255,65,0.5); }
 .glow-strong { text-shadow: 0 0 12px rgba(0,255,65,0.7); }
 
-/* Flicker */
+/* Flicker — erratic CRT */
 @keyframes flicker {
-  0%, 100% { opacity: 1; }
-  92% { opacity: 1; }
-  93% { opacity: 0.8; }
-  94% { opacity: 1; }
-  96% { opacity: 0.9; }
-  97% { opacity: 1; }
+  0% { opacity: 1; }
+  3% { opacity: 0.4; }
+  4% { opacity: 1; }
+  7% { opacity: 0.85; }
+  8% { opacity: 1; }
+  18% { opacity: 1; }
+  19% { opacity: 0.6; }
+  20% { opacity: 1; }
+  35% { opacity: 1; }
+  36% { opacity: 0.3; }
+  36.5% { opacity: 1; }
+  37% { opacity: 0.7; }
+  38% { opacity: 1; }
+  55% { opacity: 1; }
+  56% { opacity: 0.5; }
+  56.5% { opacity: 0.9; }
+  57% { opacity: 0.4; }
+  58% { opacity: 1; }
+  72% { opacity: 1; }
+  73% { opacity: 0.65; }
+  74% { opacity: 1; }
+  88% { opacity: 1; }
+  89% { opacity: 0.3; }
+  89.5% { opacity: 0.8; }
+  90% { opacity: 0.5; }
+  91% { opacity: 1; }
+  100% { opacity: 1; }
 }
-body { animation: flicker 4s infinite; }
+#matrix-rain { animation: flicker 2.5s infinite; }
+#grain { animation: flicker 3s infinite reverse, grain-shift 0.15s steps(4) infinite; }
+
+/* Horizontal glitch bar */
+@keyframes hglitch {
+  0%, 100% { clip-path: none; }
+  15% { clip-path: inset(42% 0 54% 0); transform: translateX(-3px); }
+  15.5% { clip-path: none; transform: none; }
+  45% { clip-path: inset(78% 0 18% 0); transform: translateX(4px); }
+  45.5% { clip-path: none; transform: none; }
+  72% { clip-path: inset(10% 0 85% 0); transform: translateX(-2px); }
+  72.5% { clip-path: none; transform: none; }
+}
+.terminal { animation: hglitch 6s infinite; }
 
 /* Scramble */
 .scrambling { color: var(--accent) !important; text-shadow: 0 0 12px rgba(0,255,65,0.8); }
@@ -555,8 +581,8 @@ body { animation: flicker 4s infinite; }
 </head>
 <body>
 
+<canvas id="matrix-rain" style="position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none"></canvas>
 <div id="grain"></div>
-<canvas id="matrix-rain"></canvas>
 <div class="terminal" id="terminal">
 
   <!-- HEADER -->
@@ -677,6 +703,19 @@ body { animation: flicker 4s infinite; }
   </div>
 </div>
 
+<!-- GHOST TRAIL OVERLAY -->
+<div class="share-overlay" id="trail-overlay">
+  <div style="width:90%;max-width:400px;text-align:center">
+    <div style="font-family:'Courier New',monospace;color:#00ff41;font-size:14px;margin-bottom:8px;letter-spacing:2px">GHOST TRAIL</div>
+    <canvas id="trail-canvas" width="400" height="400" style="width:100%;background:#000;border:1px solid #1a3a1a;border-radius:0"></canvas>
+    <div style="font-family:'Courier New',monospace;color:#00aa2a;font-size:10px;margin-top:6px" id="trail-stats"></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="confirm-btn glow" id="trail-save" style="flex:1;font-size:11px">SAVE PNG</button>
+      <button class="share-dismiss" id="trail-dismiss" style="flex:1">DISMISS</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ============================================================
 // UTILITY / MATH
@@ -742,13 +781,13 @@ function geohashCoords(dateString, lottoString, userLat, userLng) {
   const angleFrac = parseInt(hash.substring(16, 24), 16) / 0xFFFFFFFF;
   const dist = 1 + distFrac * 14; // 1–15 km
   const angle = angleFrac * 360;
-  const pt = destPoint(userLat, userLng, dist, angle);
+  const pt = destPoint(userLat, userLng, angle, dist);
   if (isInWater(pt.lat, pt.lng)) {
     // Rotate 90° and try shorter distance
-    const pt2 = destPoint(userLat, userLng, dist * 0.6, (angle + 90) % 360);
+    const pt2 = destPoint(userLat, userLng, (angle + 90) % 360, dist * 0.6);
     if (!isInWater(pt2.lat, pt2.lng)) return { lat: pt2.lat, lng: pt2.lng, hash };
     // Rotate 180°
-    const pt3 = destPoint(userLat, userLng, dist * 0.5, (angle + 180) % 360);
+    const pt3 = destPoint(userLat, userLng, (angle + 180) % 360, dist * 0.5);
     return { lat: pt3.lat, lng: pt3.lng, hash };
   }
   return { lat: pt.lat, lng: pt.lng, hash };
@@ -1140,7 +1179,8 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
       protocol: protoLabel,
       target: target,
       startTime: Date.now(),
-      startPos: { ...state.userPos }
+      startPos: { ...state.userPos },
+      trail: [{ lat: state.userPos.lat, lng: state.userPos.lng }]
     };
     saveState();
     updateMissionCounter();
@@ -1167,6 +1207,9 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
     if (state.watchId) navigator.geolocation.clearWatch(state.watchId);
     state.watchId = startWatch(p => {
       state.userPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+      if (state.activeMission && state.activeMission.trail) {
+        state.activeMission.trail.push({ lat: state.userPos.lat, lng: state.userPos.lng });
+      }
       if (state.target) updateCompass(state.userPos.lat, state.userPos.lng, state.target.lat, state.target.lng);
     });
 
@@ -1221,6 +1264,10 @@ document.getElementById('confirm-btn').addEventListener('click', () => {
      STATUS: CONFIRMED`;
   document.getElementById('share-overlay').classList.add('visible');
 
+  // Save trail for ghost trail render
+  state.lastTrail = mission.trail || [];
+  state.lastTrailMission = mission;
+
   // Reset mission state
   state.activeMission = null;
   state.target = null;
@@ -1272,6 +1319,10 @@ document.getElementById('close-btn').addEventListener('click', () => {
      STATUS: APPROACHED`;
   document.getElementById('share-overlay').classList.add('visible');
 
+  // Save trail for ghost trail render
+  state.lastTrail = mission.trail || [];
+  state.lastTrailMission = mission;
+
   state.activeMission = null;
   state.target = null;
   document.getElementById('close-enough').style.display = 'none';
@@ -1296,6 +1347,109 @@ document.getElementById('close-btn').addEventListener('click', () => {
 // ============================================================
 document.getElementById('share-dismiss').addEventListener('click', () => {
   document.getElementById('share-overlay').classList.remove('visible');
+  // Show ghost trail after dismissing share card
+  if (state.lastTrail && state.lastTrail.length > 2) {
+    renderGhostTrail(state.lastTrail, state.lastTrailMission);
+  }
+});
+
+// ============================================================
+// GHOST TRAIL
+// ============================================================
+function renderGhostTrail(trail, missionInfo) {
+  const canvas = document.getElementById('trail-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = 400, H = 400;
+  canvas.width = W; canvas.height = H;
+
+  // Find bounds
+  let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+  trail.forEach(p => {
+    if (p.lat < minLat) minLat = p.lat;
+    if (p.lat > maxLat) maxLat = p.lat;
+    if (p.lng < minLng) minLng = p.lng;
+    if (p.lng > maxLng) maxLng = p.lng;
+  });
+
+  // Add padding
+  const latPad = (maxLat - minLat) * 0.15 || 0.001;
+  const lngPad = (maxLng - minLng) * 0.15 || 0.001;
+  minLat -= latPad; maxLat += latPad;
+  minLng -= lngPad; maxLng += lngPad;
+
+  // Scale to canvas
+  const scaleX = W / (maxLng - minLng);
+  const scaleY = H / (maxLat - minLat);
+  const scale = Math.min(scaleX, scaleY);
+  const offX = (W - (maxLng - minLng) * scale) / 2;
+  const offY = (H - (maxLat - minLat) * scale) / 2;
+  const toX = lng => offX + (lng - minLng) * scale;
+  const toY = lat => offY + (maxLat - lat) * scale; // flip Y
+
+  // Black background
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  // Draw trail line
+  ctx.strokeStyle = '#00ff41';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.shadowColor = '#00ff41';
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  ctx.moveTo(toX(trail[0].lng), toY(trail[0].lat));
+  for (let i = 1; i < trail.length; i++) {
+    ctx.lineTo(toX(trail[i].lng), toY(trail[i].lat));
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Start point (bright dot)
+  ctx.fillStyle = '#00ff41';
+  ctx.beginPath();
+  ctx.arc(toX(trail[0].lng), toY(trail[0].lat), 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // End point (brighter, larger)
+  ctx.fillStyle = '#33ff66';
+  ctx.beginPath();
+  ctx.arc(toX(trail[trail.length-1].lng), toY(trail[trail.length-1].lat), 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Target point (pulsing crosshair)
+  if (missionInfo && missionInfo.target) {
+    const tx = toX(missionInfo.target.lng), ty = toY(missionInfo.target.lat);
+    ctx.strokeStyle = 'rgba(0,255,65,0.4)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(tx-8,ty); ctx.lineTo(tx+8,ty); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tx,ty-8); ctx.lineTo(tx,ty+8); ctx.stroke();
+  }
+
+  // Branding
+  ctx.fillStyle = 'rgba(0,255,65,0.3)';
+  ctx.font = '10px Courier New';
+  ctx.fillText('NULLPOINT PROTOCOL', 10, H - 24);
+  ctx.fillText('antiparti', 10, H - 12);
+
+  // Stats
+  const totalDist = missionInfo ? haversine(missionInfo.startPos.lat, missionInfo.startPos.lng, missionInfo.target.lat, missionInfo.target.lng).toFixed(1) : '?';
+  document.getElementById('trail-stats').textContent = `${trail.length} points · ${totalDist} km · ${missionInfo ? missionInfo.protocol : ''}`;
+
+  // Show overlay
+  document.getElementById('trail-overlay').classList.add('visible');
+}
+
+document.getElementById('trail-save').addEventListener('click', () => {
+  const canvas = document.getElementById('trail-canvas');
+  const link = document.createElement('a');
+  link.download = `ghosttrail-${Date.now()}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
+
+document.getElementById('trail-dismiss').addEventListener('click', () => {
+  document.getElementById('trail-overlay').classList.remove('visible');
 });
 
 // ============================================================
@@ -1406,64 +1560,55 @@ document.getElementById('gold-reset').addEventListener('click', () => {
 // ============================================================
 updateMissionCounter();
 
+
 // ============================================================
-// MATRIX MIDDLE FINGER RAIN (pixel art, slow)
+// ULOL RAIN
 // ============================================================
 (function() {
   const canvas = document.getElementById('matrix-rain');
   const ctx = canvas.getContext('2d');
-  let columns, drops, speeds, colMode, ulolIdx;
-  const CELL = 16;
-  const ULOL = ['u','l','o','l'];
+  let columns, drops, speeds;
+  const CELL = 18;
+  const ULOL = ['U','L','O','L'];
 
   function resize() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
     columns = Math.floor(canvas.width / CELL);
     drops = Array(columns).fill(0).map(() => Math.random() * -50);
-    speeds = Array(columns).fill(0).map(() => 0.3 + Math.random() * 0.5);
-    // ~15% of columns spell "ulol", rest are random 0/1
-    colMode = Array(columns).fill(0).map(() => Math.random() < 0.15 ? 'ulol' : 'bin');
-    ulolIdx = Array(columns).fill(0).map(() => Math.floor(Math.random() * 4));
+    speeds = Array(columns).fill(0).map(() => 0.15 + Math.random() * 0.25);
+    charIdx = Array(columns).fill(0).map(() => Math.floor(Math.random() * 4));
   }
+  let charIdx;
   resize();
   window.addEventListener('resize', resize);
 
   let lastTime = 0;
   function draw(time) {
     const delta = time - lastTime;
-    if (delta < 80) { // cap at ~12fps for slow drip feel
+    if (delta < 120) { // ~8fps for slow readable drip
       requestAnimationFrame(draw);
       return;
     }
     lastTime = time;
 
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     for (let i = 0; i < columns; i++) {
       const x = i * CELL;
       const y = drops[i] * CELL;
 
-      ctx.font = '14px Courier New';
-      if (colMode[i] === 'ulol') {
-        // Spell u-l-o-l vertically, same alpha as the binary so it blends
-        const letter = ULOL[ulolIdx[i] % 4];
-        ctx.fillStyle = `rgba(0, 255, 65, ${0.1 + Math.random() * 0.12})`;
-        ctx.fillText(letter, x + 3, y + 14);
-        ulolIdx[i] = (ulolIdx[i] + 1) % 4;
-      } else {
-        // Random binary
-        ctx.fillStyle = `rgba(0, 255, 65, ${0.1 + Math.random() * 0.12})`;
-        ctx.fillText(Math.random() < 0.5 ? '0' : '1', x + 3, y + 14);
-      }
+      const letter = ULOL[charIdx[i] % 4];
+      ctx.fillStyle = `rgba(0, 255, 65, ${0.08 + Math.random() * 0.1})`;
+      ctx.font = '15px Courier New';
+      ctx.fillText(letter, x + 2, y + 15);
+      charIdx[i] = (charIdx[i] + 1) % 4;
 
       drops[i] += speeds[i];
       if (y > canvas.height && Math.random() > 0.98) {
-        // Re-roll mode on reset so ulol columns move around
-        colMode[i] = Math.random() < 0.15 ? 'ulol' : 'bin';
         drops[i] = -Math.random() * 20;
-        speeds[i] = 0.3 + Math.random() * 0.5;
+        speeds[i] = 0.15 + Math.random() * 0.25;
       }
     }
     requestAnimationFrame(draw);
