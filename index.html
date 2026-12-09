@@ -54,30 +54,23 @@ body::after {
   z-index: 9999;
 }
 
-/* Old monitor flicker — 8% dip at irregular intervals over 60s */
+/* Old monitor flicker — noticeable but not distracting */
 @keyframes crt-flicker {
   0% { opacity: 1; }
-  13.0% { opacity: 1; }
-  13.3% { opacity: 0.92; }
-  13.6% { opacity: 1; }
-  36.3% { opacity: 1; }
-  36.6% { opacity: 0.92; }
-  36.9% { opacity: 1; }
-  41.3% { opacity: 1; }
-  41.6% { opacity: 0.92; }
-  41.9% { opacity: 1; }
-  74.7% { opacity: 1; }
-  75.0% { opacity: 0.92; }
-  75.3% { opacity: 1; }
-  78.0% { opacity: 1; }
-  78.3% { opacity: 0.92; }
-  78.6% { opacity: 1; }
-  96.3% { opacity: 1; }
-  96.6% { opacity: 0.92; }
-  96.9% { opacity: 1; }
+  26% { opacity: 1; }
+  27% { opacity: 0.82; }
+  28% { opacity: 0.90; }
+  29% { opacity: 1; }
+  72% { opacity: 1; }
+  73% { opacity: 0.85; }
+  74% { opacity: 1; }
+  83% { opacity: 1; }
+  84% { opacity: 0.80; }
+  84.5% { opacity: 0.88; }
+  85% { opacity: 1; }
   100% { opacity: 1; }
 }
-body { animation: crt-flicker 60s infinite; }
+body { animation: crt-flicker 10s infinite; }
 
 /* Text — no glow, pure DOS */
 .glow { text-shadow: none; }
@@ -381,46 +374,6 @@ body { animation: crt-flicker 60s infinite; }
 .confirm-btn:active { background: rgba(255,255,255,0.2); }
 
 /* Dice (navigation tool) */
-.dice-bar {
-  display: none;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-}
-.dice-bar.visible { display: flex; }
-.dice-bar .dice-label {
-  font-size: 11px;
-  color: var(--text2);
-  letter-spacing: 0.5px;
-}
-.dice-roll-btn {
-  padding: 8px 16px;
-  border: 1px solid var(--accent);
-  background: rgba(255,255,255,0.08);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  letter-spacing: 1px;
-  margin-left: auto;
-}
-.dice-roll-btn:active { background: rgba(255,255,255,0.15); }
-.dice-result-display {
-  font-size: 20px;
-  min-width: 32px;
-  text-align: center;
-}
-.dice-history-mini {
-  display: flex;
-  gap: 3px;
-}
-.dice-history-mini span {
-  font-size: 12px;
-  opacity: 0.5;
-}
-.dice-history-mini span:last-child { opacity: 1; }
 
 /* Mission log */
 .log-toggle {
@@ -643,14 +596,6 @@ body { animation: crt-flicker 60s infinite; }
     <div class="arrival-title" style="color:#ffaa00">CLOSE ENOUGH?</div>
     <div class="arrival-sub" id="close-dist">Can't get closer</div>
     <button class="confirm-btn" id="close-btn" style="border-color:#ffaa00;color:#ffaa00">CONFIRM APPROACH</button>
-  </div>
-
-  <!-- DICE NAV TOOL -->
-  <div class="dice-bar" id="dice-bar">
-    <div class="dice-label glow">NAV</div>
-    <div class="dice-history-mini" id="dice-hist"></div>
-    <div class="dice-result-display glow-strong" id="dice-out">?</div>
-    <button class="dice-roll-btn" id="dice-roll">ROLL</button>
   </div>
 
   <!-- MISSION LOG -->
@@ -1020,7 +965,6 @@ function selectProtocol(proto, force) {
     document.getElementById('target-info').innerHTML = '';
     document.getElementById('gps-status').textContent = '';
     document.getElementById('maps-btn').classList.remove('visible');
-    document.getElementById('dice-bar').classList.remove('visible');
     document.getElementById('arrival').classList.remove('visible');
     saveState();
     renderLog();
@@ -1054,6 +998,7 @@ document.querySelectorAll('#lotto-draws .draw-btn').forEach(btn => {
     document.querySelectorAll('#lotto-draws .draw-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     selectedDraw = btn.dataset.draw;
+    document.querySelectorAll('#lotto-nums .lotto-ball').forEach(b => b.value = '');
   });
 });
 
@@ -1162,7 +1107,6 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
 
     // Show maps button and dice bar
     document.getElementById('maps-btn').classList.add('visible');
-    document.getElementById('dice-bar').classList.add('visible');
     document.getElementById('arrival').classList.remove('visible');
 
     // GPS status
@@ -1421,43 +1365,6 @@ document.getElementById('trail-dismiss').addEventListener('click', () => {
 });
 
 // ============================================================
-// DICE NAV TOOL
-// ============================================================
-const diceDirections = [
-  { label: 'LEFT', symbol: '←' },
-  { label: 'RIGHT', symbol: '→' },
-  { label: 'STRAIGHT', symbol: '↑' }
-];
-let diceHistory = JSON.parse(localStorage.getItem('diceHistory') || '[]');
-let isRolling = false;
-
-function renderDiceHist() {
-  const el = document.getElementById('dice-hist');
-  el.innerHTML = diceHistory.slice(-6).map(i => `<span>${diceDirections[i].symbol}</span>`).join('');
-}
-renderDiceHist();
-
-document.getElementById('dice-roll').addEventListener('click', () => {
-  if (isRolling) return;
-  isRolling = true;
-  if (navigator.vibrate) navigator.vibrate(50);
-  const out = document.getElementById('dice-out');
-  let flicks = 0;
-  const iv = setInterval(() => {
-    const r = Math.floor(Math.random() * 3);
-    out.textContent = diceDirections[r].symbol;
-    if (++flicks > 6) {
-      clearInterval(iv);
-      const result = Math.floor(Math.random() * 3);
-      out.textContent = diceDirections[result].symbol;
-      diceHistory.push(result);
-      localStorage.setItem('diceHistory', JSON.stringify(diceHistory));
-      renderDiceHist();
-      if (navigator.vibrate) navigator.vibrate(100);
-      isRolling = false;
-    }
-  }, 80);
-});
 
 // ============================================================
 // MISSION LOG
