@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Nullpoint Protocol</title>
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#0a0800">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
@@ -13,15 +13,16 @@
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'VT323', 'Courier New', monospace; }
 
 :root {
-  --bg: #000000;
-  --surface: #0a0a0a;
-  --surface2: #111111;
-  --border: #333333;
-  --text: #cccccc;
-  --text2: #999999;
-  --accent: #ffffff;
-  --accent2: #dddddd;
-  --dim: rgba(255,255,255,0.3);
+  --bg: #0a0800;
+  --surface: #0f0d02;
+  --surface2: #141105;
+  --border: #3a3010;
+  --text: #ffb000;
+  --text2: #cc8800;
+  --accent: #ffcc00;
+  --accent2: #ffdd44;
+  --dim: rgba(255,176,0,0.3);
+  --glow: rgba(255,176,0,0.5);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -41,20 +42,17 @@ body {
   padding-bottom: var(--safe-bottom);
 }
 
-/* Matrix rain background */
-.terminal { position: relative; z-index: 1; }
-
 /* CRT scanlines */
 body::after {
   content: '';
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
-  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px);
+  background: repeating-linear-gradient(0deg, rgba(255,176,0,0.03) 0px, rgba(255,176,0,0.03) 1px, transparent 1px, transparent 3px);
   pointer-events: none;
   z-index: 9999;
 }
 
-/* Old monitor flicker — noticeable but not distracting */
+/* Old monitor flicker */
 @keyframes crt-flicker {
   0% { opacity: 1; }
   26% { opacity: 1; }
@@ -72,13 +70,14 @@ body::after {
 }
 body { animation: crt-flicker 10s infinite; }
 
-/* Text — no glow, pure DOS */
-.glow { text-shadow: none; }
-.glow-strong { text-shadow: none; }
+.terminal { position: relative; z-index: 1; }
 
+/* Phosphor glow */
+.glow { text-shadow: 0 0 8px var(--glow); }
+.glow-strong { text-shadow: 0 0 14px var(--glow); }
 
 /* Scramble */
-.scrambling { color: var(--accent) !important; text-shadow: 0 0 12px rgba(255,255,255,0.8); }
+.scrambling { color: var(--accent) !important; text-shadow: 0 0 12px var(--glow); }
 
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
 
@@ -96,7 +95,9 @@ body { animation: crt-flicker 10s infinite; }
 
 /* Header */
 .header {
-  text-align: center;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
@@ -104,13 +105,29 @@ body { animation: crt-flicker 10s infinite; }
   font-size: 18px;
   letter-spacing: 4px;
   color: var(--accent);
-  text-shadow: 0 0 15px rgba(255,255,255,0.5);
+  text-shadow: 0 0 15px var(--glow);
 }
-.header .mission-num {
+.header .sys-status {
   font-size: 11px;
   color: var(--text2);
-  margin-top: 4px;
   letter-spacing: 1px;
+}
+.header .sys-status .online-dot {
+  display: inline-block;
+  width: 6px; height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  margin-right: 4px;
+  box-shadow: 0 0 6px var(--glow);
+  animation: pulse 2s infinite;
+}
+
+/* Section label */
+.section-label {
+  font-size: 11px;
+  color: var(--text2);
+  letter-spacing: 2px;
+  margin-bottom: 2px;
 }
 
 /* Protocol selector */
@@ -120,21 +137,37 @@ body { animation: crt-flicker 10s infinite; }
 }
 .proto-btn {
   flex: 1;
-  padding: 10px 4px;
-  border: 1px solid var(--text2);
-  background: #000;
+  padding: 8px 4px 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
   color: var(--text2);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.5px;
   cursor: pointer;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
 }
+.proto-btn .proto-symbol {
+  display: block;
+  width: 22px; height: 22px;
+}
+.proto-btn .proto-symbol svg { width: 100%; height: 100%; }
+.proto-btn .proto-name { font-size: 12px; font-weight: 700; }
+.proto-btn .proto-sub { font-size: 9px; color: var(--dim); letter-spacing: 0.3px; line-height: 1.2; }
 .proto-btn.active {
   border-color: var(--accent);
-  color: #000;
+  color: var(--bg);
   background: var(--accent);
 }
+.proto-btn.active .proto-sub { color: rgba(10,8,0,0.6); }
+.proto-btn.active .proto-symbol svg { stroke: var(--bg); fill: none; }
+.proto-btn.active .proto-symbol svg .dot { fill: var(--bg); stroke: none; }
+.proto-btn .proto-symbol svg { stroke: var(--text2); fill: none; }
+.proto-btn .proto-symbol svg .dot { fill: var(--text2); stroke: none; }
 
 /* Protocol config panels */
 .proto-config {
@@ -160,15 +193,15 @@ body { animation: crt-flicker 10s infinite; }
 }
 .draw-btn {
   padding: 6px 10px;
-  border: 1px solid var(--text2);
-  background: #000;
+  border: 1px solid var(--border);
+  background: var(--bg);
   color: var(--text2);
   font-size: 11px;
   cursor: pointer;
 }
 .draw-btn.active {
   border-color: var(--accent);
-  color: #000;
+  color: var(--bg);
   background: var(--accent);
 }
 
@@ -180,8 +213,8 @@ body { animation: crt-flicker 10s infinite; }
 .lotto-ball {
   width: 38px;
   padding: 8px 0;
-  background: #000;
-  border: 1px solid var(--text2);
+  background: var(--bg);
+  border: 1px solid var(--border);
   color: var(--accent);
   font-size: 15px;
   font-weight: 700;
@@ -197,6 +230,51 @@ body { animation: crt-flicker 10s infinite; }
 input, textarea {
   caret-color: var(--accent);
   caret-shape: underscore;
+}
+
+/* 6D Hash readout panel */
+.hash-readout {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--text2);
+  display: none;
+}
+.hash-readout.visible { display: block; }
+.hash-readout .readout-line {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.hash-readout .readout-label {
+  color: var(--text2);
+}
+.hash-readout .readout-value {
+  color: var(--accent);
+  text-shadow: 0 0 6px var(--glow);
+}
+.hash-date {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text2);
+  letter-spacing: 2px;
+  padding: 4px 0;
+}
+.hash-date span {
+  color: var(--accent);
+  text-shadow: 0 0 6px var(--glow);
+}
+
+@keyframes typeIn {
+  from { max-width: 0; }
+  to { max-width: 100%; }
+}
+.readout-typing .readout-value {
+  display: inline-block;
+  animation: typeIn 0.4s steps(20) forwards;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .radius-row {
@@ -215,7 +293,7 @@ input, textarea {
 .radius-btn.active {
   border-color: var(--accent);
   color: var(--accent);
-  background: rgba(255,255,255,0.08);
+  background: rgba(255,176,0,0.08);
 }
 
 /* Radar canvas */
@@ -245,7 +323,7 @@ input, textarea {
 }
 .compass-ring.active-target {
   border-color: var(--accent);
-  box-shadow: 0 0 25px rgba(255,255,255,0.15);
+  box-shadow: 0 0 25px rgba(255,176,0,0.15);
 }
 .compass-arrow {
   width: 4px;
@@ -275,7 +353,7 @@ input, textarea {
   font-size: 10px;
   font-weight: 700;
   color: var(--text2);
-  text-shadow: 0 0 8px rgba(255,255,255,0.5);
+  text-shadow: 0 0 8px rgba(255,176,0,0.5);
 }
 .compass-cardinal.n { top: 8px; color: var(--accent); }
 .compass-cardinal.s { bottom: 8px; }
@@ -306,7 +384,7 @@ input, textarea {
   letter-spacing: 1.5px;
   cursor: pointer;
   background: var(--accent);
-  color: #000;
+  color: var(--bg);
   text-shadow: none;
 }
 .action-btn:active { background: var(--text2); }
@@ -318,14 +396,14 @@ input, textarea {
   width: 100%;
   padding: 12px;
   border: 1px solid var(--accent);
-  background: #000;
+  background: var(--bg);
   color: var(--accent);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   display: none;
 }
-.maps-btn:active { background: var(--text2); color: #000; }
+.maps-btn:active { background: var(--text2); color: var(--bg); }
 .maps-btn.visible { display: block; }
 
 /* GPS status */
@@ -341,7 +419,7 @@ input, textarea {
   text-align: center;
   padding: 12px;
   border: 1px solid var(--accent);
-  background: rgba(255,255,255,0.04);
+  background: rgba(255,176,0,0.04);
 }
 .arrival-zone.visible { display: block; }
 .arrival-zone .arrival-title {
@@ -349,7 +427,7 @@ input, textarea {
   font-weight: 700;
   color: var(--accent);
   letter-spacing: 2px;
-  text-shadow: 0 0 10px rgba(255,255,255,0.6);
+  text-shadow: 0 0 10px rgba(255,176,0,0.6);
 }
 .arrival-zone .arrival-sub {
   font-size: 11px;
@@ -360,14 +438,14 @@ input, textarea {
   margin-top: 10px;
   padding: 12px 24px;
   border: 2px solid var(--accent);
-  background: rgba(255,255,255,0.1);
+  background: rgba(255,176,0,0.1);
   color: var(--accent);
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 1px;
   cursor: pointer;
 }
-.confirm-btn:active { background: rgba(255,255,255,0.2); }
+.confirm-btn:active { background: rgba(255,176,0,0.2); }
 
 /* Dice (navigation tool) */
 
@@ -452,14 +530,14 @@ input, textarea {
   font-weight: 700;
   color: var(--accent);
   letter-spacing: 3px;
-  text-shadow: 0 0 12px rgba(255,255,255,0.6);
+  text-shadow: 0 0 12px rgba(255,176,0,0.6);
 }
 .share-card .share-mission {
   font-size: 24px;
   font-weight: 700;
   color: var(--accent);
   margin: 10px 0;
-  text-shadow: 0 0 15px rgba(255,255,255,0.5);
+  text-shadow: 0 0 15px rgba(255,176,0,0.5);
 }
 .share-card .share-details {
   font-size: 11px;
@@ -504,19 +582,33 @@ input, textarea {
 
   <!-- HEADER -->
   <div class="header">
-    <h1 class="glow">NULLPOINT PROTOCOL</h1>
-    <div class="mission-num" id="mission-counter">MISSION #001</div>
+    <h1 class="glow">NULLPOINT_</h1>
+    <div class="sys-status"><span class="online-dot"></span>SYSTEM ONLINE</div>
   </div>
 
   <!-- PROTOCOL SELECTOR -->
+  <div class="section-label">SELECT INSTRUCTION</div>
   <div class="protocol-selector" id="proto-sel">
-    <button class="proto-btn active" data-proto="lotto">6D HASH</button>
-    <button class="proto-btn" data-proto="fib">FIBONACCI</button>
-    <button class="proto-btn" data-proto="golden">GOLDEN</button>
+    <button class="proto-btn active" data-proto="lotto">
+      <span class="proto-symbol"><svg viewBox="0 0 24 24" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><circle cx="8" cy="7" r="1.2" class="dot"/><circle cx="16" cy="9" r="1.2" class="dot"/><circle cx="6" cy="15" r="1.2" class="dot"/><circle cx="17" cy="17" r="1.2" class="dot"/><circle cx="11" cy="19" r="1.2" class="dot"/><circle cx="19" cy="6" r="1.2" class="dot"/></svg></span>
+      <span class="proto-name">6D HASH</span>
+      <span class="proto-sub">PROTOCOL_1<br>CHANCE DISTRIBUTION</span>
+    </button>
+    <button class="proto-btn" data-proto="fib">
+      <span class="proto-symbol"><svg viewBox="0 0 24 24" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="10"/><line x1="12" y1="12" x2="22" y2="12"/><line x1="12" y1="12" x2="5" y2="5"/><line x1="12" y1="12" x2="8" y2="20"/></svg></span>
+      <span class="proto-name">FIBONACCI</span>
+      <span class="proto-sub">PROTOCOL_2<br>SEQUENCE / EXPANSION</span>
+    </button>
+    <button class="proto-btn" data-proto="golden">
+      <span class="proto-symbol"><svg viewBox="0 0 24 24" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="5" r="1.2" class="dot"/><circle cx="17.5" cy="8" r="1.2" class="dot"/><circle cx="19" cy="14" r="1.2" class="dot"/><circle cx="15" cy="19" r="1.2" class="dot"/><circle cx="8" cy="19" r="1.2" class="dot"/><circle cx="5" cy="13" r="1.2" class="dot"/><circle cx="7" cy="7.5" r="1.2" class="dot"/><circle cx="13" cy="9" r="1.2" class="dot"/></svg></span>
+      <span class="proto-name">GOLDEN RATIO</span>
+      <span class="proto-sub">PROTOCOL_3<br>ANGLE / REPETITION</span>
+    </button>
   </div>
 
-  <!-- LOTTO CONFIG -->
+  <!-- 6D HASH CONFIG -->
   <div class="proto-config active" id="cfg-lotto">
+    <div class="hash-date">DATE <span id="hash-date-val"></span></div>
     <div class="config-row">
       <label>DRAW</label>
       <div class="lotto-draws" id="lotto-draws">
@@ -535,6 +627,7 @@ input, textarea {
       <input type="number" class="lotto-ball" min="1" max="58" placeholder="--">
       <input type="number" class="lotto-ball" min="1" max="58" placeholder="--">
     </div>
+    <div class="hash-readout" id="hash-readout"></div>
   </div>
 
   <!-- FIBONACCI CONFIG -->
@@ -615,9 +708,9 @@ input, textarea {
 <!-- GHOST TRAIL OVERLAY -->
 <div class="share-overlay" id="trail-overlay">
   <div style="width:90%;max-width:400px;text-align:center">
-    <div style="font-family:'Courier New',monospace;color:#ffffff;font-size:14px;margin-bottom:8px;letter-spacing:2px">GHOST TRAIL</div>
-    <canvas id="trail-canvas" width="400" height="400" style="width:100%;background:#000;border:1px solid #333333;border-radius:0"></canvas>
-    <div style="font-family:'Courier New',monospace;color:#999999;font-size:10px;margin-top:6px" id="trail-stats"></div>
+    <div style="font-family:'Courier New',monospace;color:#ffcc00;font-size:14px;margin-bottom:8px;letter-spacing:2px">GHOST TRAIL</div>
+    <canvas id="trail-canvas" width="400" height="400" style="width:100%;background:#000;border:1px solid #3a3010;border-radius:0"></canvas>
+    <div style="font-family:'Courier New',monospace;color:#cc8800;font-size:10px;margin-top:6px" id="trail-stats"></div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="confirm-btn glow" id="trail-save" style="flex:1;font-size:11px">SAVE PNG</button>
       <button class="share-dismiss" id="trail-dismiss" style="flex:1">DISMISS</button>
@@ -694,12 +787,12 @@ function geohashCoords(dateString, lottoString, userLat, userLng) {
   if (isInWater(pt.lat, pt.lng)) {
     // Rotate 90° and try shorter distance
     const pt2 = destPoint(userLat, userLng, (angle + 90) % 360, dist * 0.6);
-    if (!isInWater(pt2.lat, pt2.lng)) return { lat: pt2.lat, lng: pt2.lng, hash };
+    if (!isInWater(pt2.lat, pt2.lng)) return { lat: pt2.lat, lng: pt2.lng, hash, angle: (angle+90)%360, dist: dist*0.6, input };
     // Rotate 180°
     const pt3 = destPoint(userLat, userLng, (angle + 180) % 360, dist * 0.5);
-    return { lat: pt3.lat, lng: pt3.lng, hash };
+    return { lat: pt3.lat, lng: pt3.lng, hash, angle: (angle+180)%360, dist: dist*0.5, input };
   }
-  return { lat: pt.lat, lng: pt.lng, hash };
+  return { lat: pt.lat, lng: pt.lng, hash, angle, dist, input };
 }
 
 function getLocation() {
@@ -787,14 +880,14 @@ function drawRadarGrid(ctx, w, h, cx, cy) {
   for (let i = 1; i <= 4; i++) {
     ctx.beginPath();
     ctx.arc(cx, cy, i * (Math.min(w,h) * 0.11), 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.strokeStyle = 'rgba(255,176,0,0.12)';
     ctx.lineWidth = 1;
     ctx.stroke();
   }
   ctx.beginPath();
   ctx.moveTo(cx, 4); ctx.lineTo(cx, h-4);
   ctx.moveTo(4, cy); ctx.lineTo(w-4, cy);
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.strokeStyle = 'rgba(255,176,0,0.08)';
   ctx.lineWidth = 1;
   ctx.stroke();
 }
@@ -810,7 +903,7 @@ function drawPattern(canvas, step, type) {
   ctx.beginPath();
   ctx.moveTo(cx, cy);
   ctx.lineTo(cx + 80 * Math.cos(sweepAngle), cy + 80 * Math.sin(sweepAngle));
-  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.strokeStyle = 'rgba(255,176,0,0.3)';
   ctx.lineWidth = 1;
   ctx.stroke();
 
@@ -825,12 +918,12 @@ function drawPattern(canvas, step, type) {
 
     ctx.beginPath();
     ctx.arc(x, y, i === step ? 4 : 2, 0, Math.PI * 2);
-    if (i < step) ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    if (i < step) ctx.fillStyle = 'rgba(255,176,0,0.4)';
     else if (i === step) {
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = '#ffffff';
+      ctx.fillStyle = '#ffb000';
+      ctx.shadowColor = '#ffb000';
       ctx.shadowBlur = 10;
-    } else ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    } else ctx.fillStyle = 'rgba(255,176,0,0.08)';
     ctx.fill();
     ctx.shadowBlur = 0;
   }
@@ -838,7 +931,7 @@ function drawPattern(canvas, step, type) {
   // Center
   ctx.beginPath();
   ctx.arc(cx, cy, 3, 0, Math.PI * 2);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#ffb000';
   ctx.fill();
 }
 
@@ -931,7 +1024,41 @@ function missionId(n) { return '#' + String(n).padStart(3, '0'); }
 
 function updateMissionCounter() {
   const next = state.missionCount + 1;
-  document.getElementById('mission-counter').textContent = `MISSION ${missionId(next)}`;
+  // mission counter removed from header
+}
+
+// Update 6D Hash date display
+function updateHashDate() {
+  const d = new Date();
+  const ds = d.toISOString().split('T')[0].replace(/-/g, '.');
+  const el = document.getElementById('hash-date-val');
+  if (el) el.textContent = ds;
+}
+updateHashDate();
+
+// Animated hash readout
+function showHashReadout(input, hash, angle, dist, lat, lng) {
+  const panel = document.getElementById('hash-readout');
+  panel.innerHTML = '';
+  panel.classList.add('visible');
+
+  const lines = [
+    { label: 'INPUT ', value: input },
+    { label: 'MD5   ', value: hash },
+    { label: 'ANGLE ', value: angle.toFixed(1) + '°' },
+    { label: 'DIST  ', value: dist.toFixed(2) + ' km' },
+    { label: 'LAT   ', value: lat.toFixed(6) },
+    { label: 'LNG   ', value: lng.toFixed(6) },
+  ];
+
+  lines.forEach((l, i) => {
+    setTimeout(() => {
+      const div = document.createElement('div');
+      div.className = 'readout-line readout-typing';
+      div.innerHTML = `<span class="readout-label">${l.label}</span><span class="readout-value">${l.value}</span>`;
+      panel.appendChild(div);
+    }, i * 120);
+  });
 }
 
 // ============================================================
@@ -962,6 +1089,7 @@ function selectProtocol(proto, force) {
     document.getElementById('gps-status').textContent = '';
     document.getElementById('maps-btn').classList.remove('visible');
     document.getElementById('arrival').classList.remove('visible');
+    document.getElementById('hash-readout').classList.remove('visible');
     saveState();
     renderLog();
   }
@@ -1054,6 +1182,7 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
       const result = geohashCoords(today, lottoStr, state.userPos.lat, state.userPos.lng);
       target = { lat: result.lat, lng: result.lng };
       protoLabel = `6D ${selectedDraw}`;
+      showHashReadout(result.input, result.hash, result.angle, result.dist, result.lat, result.lng);
 
     } else if (state.protocol === 'fib') {
       if (!state.fibState.homeLat) {
@@ -1299,11 +1428,11 @@ function renderGhostTrail(trail, missionInfo) {
   ctx.fillRect(0, 0, W, H);
 
   // Draw trail line
-  ctx.strokeStyle = '#ffffff';
+  ctx.strokeStyle = '#ffb000';
   ctx.lineWidth = 2;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.shadowColor = '#ffffff';
+  ctx.shadowColor = '#ffb000';
   ctx.shadowBlur = 6;
   ctx.beginPath();
   ctx.moveTo(toX(trail[0].lng), toY(trail[0].lat));
@@ -1314,13 +1443,13 @@ function renderGhostTrail(trail, missionInfo) {
   ctx.shadowBlur = 0;
 
   // Start point (bright dot)
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#ffb000';
   ctx.beginPath();
   ctx.arc(toX(trail[0].lng), toY(trail[0].lat), 4, 0, Math.PI * 2);
   ctx.fill();
 
   // End point (brighter, larger)
-  ctx.fillStyle = '#dddddd';
+  ctx.fillStyle = '#ffcc00';
   ctx.beginPath();
   ctx.arc(toX(trail[trail.length-1].lng), toY(trail[trail.length-1].lat), 5, 0, Math.PI * 2);
   ctx.fill();
@@ -1328,16 +1457,16 @@ function renderGhostTrail(trail, missionInfo) {
   // Target point (pulsing crosshair)
   if (missionInfo && missionInfo.target) {
     const tx = toX(missionInfo.target.lng), ty = toY(missionInfo.target.lat);
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.strokeStyle = 'rgba(255,176,0,0.4)';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(tx-8,ty); ctx.lineTo(tx+8,ty); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(tx,ty-8); ctx.lineTo(tx,ty+8); ctx.stroke();
   }
 
   // Branding
-  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.fillStyle = 'rgba(255,176,0,0.3)';
   ctx.font = '10px Courier New';
-  ctx.fillText('NULLPOINT PROTOCOL', 10, H - 24);
+  ctx.fillText('NULLPOINT_', 10, H - 24);
   ctx.fillText('antiparti', 10, H - 12);
 
   // Stats
@@ -1434,9 +1563,8 @@ updateMissionCounter();
 
 
 // === SERVICE WORKER ===
-
-// === SERVICE WORKER ===
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
+
 </body>
 </html>
