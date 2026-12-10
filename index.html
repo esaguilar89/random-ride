@@ -82,6 +82,7 @@ body { animation: crt-flicker 10s infinite; }
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
 
 /* === LAYOUT === */
+.terminal > * { flex-shrink: 0; }
 .terminal {
   flex: 1;
   display: flex;
@@ -469,7 +470,7 @@ input, textarea {
   max-height: 40vh;
   overflow-y: auto;
 }
-.mission-log.visible { display: flex; }
+.mission-log.visible { display: flex !important; }
 
 .log-entry {
   padding: 8px 10px;
@@ -574,6 +575,20 @@ input, textarea {
   opacity: 0.5;
 }
 .reset-link:active { opacity: 1; }
+
+/* Terminal confirm dialog */
+.tc-overlay { position: fixed; inset: 0; background: rgba(10,8,0,0.88); display: none; align-items: center; justify-content: center; z-index: 10000; padding: 24px; }
+.tc-overlay.visible { display: flex; }
+.tc-box { width: 100%; max-width: 360px; border: 1px solid var(--accent); background: var(--bg); padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 0 20px rgba(255,176,0,0.15); }
+.tc-title { color: var(--accent); font-size: 18px; letter-spacing: 3px; text-shadow: 0 0 8px var(--glow); }
+.tc-msg { color: var(--text2); font-size: 14px; line-height: 1.4; }
+.tc-code { color: var(--accent); font-size: 26px; letter-spacing: 8px; text-align: center; text-shadow: 0 0 10px var(--glow); }
+.tc-input { width: 100%; padding: 10px; background: var(--bg); border: 1px solid var(--border); color: var(--accent); font-size: 22px; letter-spacing: 6px; text-align: center; outline: none; }
+.tc-input:focus { border-color: var(--accent); }
+.tc-err { color: #ff4444; font-size: 13px; min-height: 16px; text-align: center; }
+.tc-btns { display: flex; gap: 8px; }
+.tc-btns button { flex: 1; padding: 10px; font-size: 15px; letter-spacing: 2px; border: 1px solid var(--border); background: var(--bg); color: var(--text2); cursor: pointer; }
+.tc-btns .tc-ok { border-color: var(--accent); background: var(--accent); color: var(--bg); }
 </style>
 </head>
 <body>
@@ -720,7 +735,63 @@ input, textarea {
   </div>
 </div>
 
+<!-- TERMINAL CONFIRM DIALOG -->
+<div class="tc-overlay" id="tc-overlay">
+  <div class="tc-box">
+    <div class="tc-title" id="tc-title"></div>
+    <div class="tc-msg" id="tc-msg"></div>
+    <div class="tc-code" id="tc-code"></div>
+    <input class="tc-input" id="tc-input" type="tel" inputmode="numeric" maxlength="4" autocomplete="off">
+    <div class="tc-err" id="tc-err"></div>
+    <div class="tc-btns">
+      <button id="tc-cancel">CANCEL</button>
+      <button class="tc-ok" id="tc-ok">CONFIRM</button>
+    </div>
+  </div>
+</div>
+
 <script>
+
+// ============================================================
+// TERMINAL CONFIRM DIALOG (replaces browser prompt/confirm)
+// ============================================================
+function termConfirm({ title, msg, withCode }) {
+  return new Promise(resolve => {
+    const ov = document.getElementById('tc-overlay');
+    const input = document.getElementById('tc-input');
+    const codeEl = document.getElementById('tc-code');
+    const err = document.getElementById('tc-err');
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    document.getElementById('tc-title').textContent = title;
+    document.getElementById('tc-msg').textContent = withCode ? msg + ' Type the code below to confirm.' : msg;
+    codeEl.textContent = withCode ? code : '';
+    codeEl.style.display = withCode ? 'block' : 'none';
+    input.style.display = withCode ? 'block' : 'none';
+    input.value = '';
+    err.textContent = '';
+    ov.classList.add('visible');
+    if (withCode) setTimeout(() => input.focus(), 50);
+
+    const okBtn = document.getElementById('tc-ok');
+    const cancelBtn = document.getElementById('tc-cancel');
+    function close(result) {
+      ov.classList.remove('visible');
+      okBtn.onclick = null; cancelBtn.onclick = null; input.onkeydown = null;
+      input.blur();
+      resolve(result);
+    }
+    okBtn.onclick = () => {
+      if (withCode && input.value.trim() !== code) {
+        err.textContent = 'CODE MISMATCH';
+        input.value = '';
+        return;
+      }
+      close(true);
+    };
+    cancelBtn.onclick = () => close(false);
+    input.onkeydown = e => { if (e.key === 'Enter') okBtn.onclick(); };
+  });
+}
 // ============================================================
 // UTILITY / MATH
 // ============================================================
@@ -1099,7 +1170,11 @@ function showGoldenReadout(step, angle, dist, radius, lat, lng) {
 function selectProtocol(proto, force) {
   // Block switching during active mission unless confirmed
   if (state.activeMission && !force) {
-    if (!confirm('Abort current mission? It will be logged as ABANDONED.')) return;
+    termConfirm({ title: 'ABORT MISSION?', msg: 'Current mission will be logged as ABANDONED.', withCode: true })
+      .then(ok => { if (ok) selectProtocol(proto, 'abandon'); });
+    return;
+  }
+  if (state.activeMission && force === 'abandon') {
     // Log as abandoned
     const m = state.activeMission;
     state.log.unshift({
@@ -1135,11 +1210,6 @@ function selectProtocol(proto, force) {
 
   // Re-render log on every tab switch
   renderLog();
-  if (logOpen) {
-    document.getElementById('mission-log').classList.add('visible');
-    document.getElementById('log-toggle').textContent = 'HIDE LOG';
-    document.getElementById('clear-log').style.display = state.log.length > 0 ? 'block' : 'none';
-  }
 
   // Update engage button text
   const btn = document.getElementById('engage-btn');
@@ -1548,10 +1618,9 @@ document.getElementById('log-toggle').addEventListener('click', () => {
   document.getElementById('clear-log').style.display = (logOpen && state.log.length > 0) ? 'block' : 'none';
 });
 
-document.getElementById('clear-log').addEventListener('click', () => {
-  const code = Math.floor(1000 + Math.random() * 9000);
-  const input = prompt(`Type ${code} to confirm clearing all mission logs:`);
-  if (input && parseInt(input) === code) {
+document.getElementById('clear-log').addEventListener('click', async () => {
+  const ok = await termConfirm({ title: 'CLEAR LOG?', msg: 'All mission logs will be erased.', withCode: true });
+  if (ok) {
     state.log = [];
     state.missionCount = 0;
     localStorage.setItem('wp_log', '[]');
@@ -1585,16 +1654,16 @@ renderLog();
 // ============================================================
 // RESETS
 // ============================================================
-document.getElementById('fib-reset').addEventListener('click', () => {
-  if (confirm('Reset spiral? This clears all previous points.')) {
+document.getElementById('fib-reset').addEventListener('click', async () => {
+  if (await termConfirm({ title: 'RESET SPIRAL?', msg: 'This clears all previous points.' })) {
     state.fibState = { step: 0, homeLat: null, homeLng: null };
     saveState();
     updateFibRadar();
   }
 });
 
-document.getElementById('gold-reset').addEventListener('click', () => {
-  if (confirm('Reset sectors? This clears all previous points.')) {
+document.getElementById('gold-reset').addEventListener('click', async () => {
+  if (await termConfirm({ title: 'RESET SECTORS?', msg: 'This clears all previous points.' })) {
     state.goldState = { step: 0, homeLat: null, homeLng: null };
     saveState();
     updateGoldRadar();
