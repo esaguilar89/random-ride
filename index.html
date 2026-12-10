@@ -1132,6 +1132,11 @@ function selectProtocol(proto, force) {
   saveState();
   document.querySelectorAll('.proto-btn').forEach(b => b.classList.toggle('active', b.dataset.proto === proto));
   document.querySelectorAll('.proto-config').forEach(c => c.classList.toggle('active', c.id === `cfg-${proto}`));
+  renderLog();
+  // Keep log visibility in sync
+  document.getElementById('mission-log').classList.toggle('visible', logOpen);
+  document.getElementById('log-toggle').textContent = logOpen ? 'HIDE LOG' : 'MISSION LOG';
+  document.getElementById('clear-log').style.display = (logOpen && state.log.length > 0) ? 'block' : 'none';
 
   // Update engage button text
   const btn = document.getElementById('engage-btn');
