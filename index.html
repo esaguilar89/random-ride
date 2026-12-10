@@ -233,7 +233,7 @@ input, textarea {
 }
 
 /* 6D Hash readout panel */
-.hash-readout {
+.proto-readout {
   border: 1px solid var(--border);
   background: var(--bg);
   padding: 8px 10px;
@@ -242,15 +242,15 @@ input, textarea {
   color: var(--text2);
   display: none;
 }
-.hash-readout.visible { display: block; }
-.hash-readout .readout-line {
+.proto-readout.visible { display: block; }
+.proto-readout .readout-line {
   overflow: hidden;
   white-space: nowrap;
 }
-.hash-readout .readout-label {
+.proto-readout .readout-label {
   color: var(--text2);
 }
-.hash-readout .readout-value {
+.proto-readout .readout-value {
   color: var(--accent);
   text-shadow: 0 0 6px var(--glow);
 }
@@ -627,7 +627,7 @@ input, textarea {
       <input type="number" class="lotto-ball" min="1" max="58" placeholder="--">
       <input type="number" class="lotto-ball" min="1" max="58" placeholder="--">
     </div>
-    <div class="hash-readout" id="hash-readout"></div>
+    <div class="proto-readout" id="hash-readout"></div>
   </div>
 
   <!-- FIBONACCI CONFIG -->
@@ -637,6 +637,7 @@ input, textarea {
     </div>
     <div class="gps-status" id="fib-info">Spiral step <strong id="fib-step">1</strong> · <span id="fib-dist">1.0</span> km radius</div>
     <button class="reset-link" id="fib-reset">RESET SPIRAL</button>
+    <div class="proto-readout" id="fib-readout"></div>
   </div>
 
   <!-- GOLDEN CONFIG -->
@@ -655,6 +656,7 @@ input, textarea {
     </div>
     <div class="gps-status" id="gold-info">Sector <strong id="gold-step">1</strong> · <span id="gold-angle">0</span>° bearing</div>
     <button class="reset-link" id="gold-reset">RESET SECTORS</button>
+    <div class="proto-readout" id="gold-readout"></div>
   </div>
 
   <!-- COMPASS -->
@@ -1036,21 +1038,11 @@ function updateHashDate() {
 }
 updateHashDate();
 
-// Animated hash readout
-function showHashReadout(input, hash, angle, dist, lat, lng) {
-  const panel = document.getElementById('hash-readout');
+// Generic animated readout
+function showReadout(panelId, lines) {
+  const panel = document.getElementById(panelId);
   panel.innerHTML = '';
   panel.classList.add('visible');
-
-  const lines = [
-    { label: 'INPUT ', value: input },
-    { label: 'MD5   ', value: hash },
-    { label: 'ANGLE ', value: angle.toFixed(1) + '°' },
-    { label: 'DIST  ', value: dist.toFixed(2) + ' km' },
-    { label: 'LAT   ', value: lat.toFixed(6) },
-    { label: 'LNG   ', value: lng.toFixed(6) },
-  ];
-
   lines.forEach((l, i) => {
     setTimeout(() => {
       const div = document.createElement('div');
@@ -1059,6 +1051,46 @@ function showHashReadout(input, hash, angle, dist, lat, lng) {
       panel.appendChild(div);
     }, i * 120);
   });
+}
+
+// 6D Hash readout
+function showHashReadout(input, hash, angle, dist, lat, lng) {
+  showReadout('hash-readout', [
+    { label: 'INPUT ', value: input },
+    { label: 'MD5   ', value: hash },
+    { label: 'ANGLE ', value: angle.toFixed(1) + '°' },
+    { label: 'DIST  ', value: dist.toFixed(2) + ' km' },
+    { label: 'LAT   ', value: lat.toFixed(6) },
+    { label: 'LNG   ', value: lng.toFixed(6) },
+  ]);
+}
+
+// Fibonacci readout
+function showFibReadout(step, angle, dist, lat, lng) {
+  const seq = [];
+  let a = 1, b = 1;
+  for (let i = 0; i < step + 1; i++) { seq.push(a); const t = a + b; a = b; b = t; }
+  showReadout('fib-readout', [
+    { label: 'STEP  ', value: '#' + (step + 1) },
+    { label: 'SEQ   ', value: seq.join(' → ') },
+    { label: 'ANGLE ', value: angle.toFixed(1) + '° (φ × ' + (step + 1) + ')' },
+    { label: 'DIST  ', value: dist.toFixed(2) + ' km' },
+    { label: 'LAT   ', value: lat.toFixed(6) },
+    { label: 'LNG   ', value: lng.toFixed(6) },
+  ]);
+}
+
+// Golden Ratio readout
+function showGoldenReadout(step, angle, dist, radius, lat, lng) {
+  showReadout('gold-readout', [
+    { label: 'SECTOR', value: '#' + (step + 1) },
+    { label: 'φ     ', value: '1.6180339887...' },
+    { label: 'ANGLE ', value: angle.toFixed(1) + '° (137.5° × ' + (step + 1) + ')' },
+    { label: 'RANGE ', value: radius + ' km radius' },
+    { label: 'DIST  ', value: dist.toFixed(2) + ' km' },
+    { label: 'LAT   ', value: lat.toFixed(6) },
+    { label: 'LNG   ', value: lng.toFixed(6) },
+  ]);
 }
 
 // ============================================================
@@ -1090,6 +1122,8 @@ function selectProtocol(proto, force) {
     document.getElementById('maps-btn').classList.remove('visible');
     document.getElementById('arrival').classList.remove('visible');
     document.getElementById('hash-readout').classList.remove('visible');
+    document.getElementById('fib-readout').classList.remove('visible');
+    document.getElementById('gold-readout').classList.remove('visible');
     saveState();
     renderLog();
   }
@@ -1189,9 +1223,11 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
         state.fibState.homeLat = state.userPos.lat;
         state.fibState.homeLng = state.userPos.lng;
       }
-      const pt = fibPoint(state.fibState.homeLat, state.fibState.homeLng, state.fibState.step);
+      const fibStep = state.fibState.step;
+      const pt = fibPoint(state.fibState.homeLat, state.fibState.homeLng, fibStep);
       target = { lat: pt.lat, lng: pt.lng };
-      protoLabel = `FIB #${state.fibState.step + 1}`;
+      protoLabel = `FIB #${fibStep + 1}`;
+      showFibReadout(fibStep, pt.angle, pt.dist, pt.lat, pt.lng);
       state.fibState.step++;
       saveState();
       updateFibRadar();
@@ -1201,9 +1237,11 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
         state.goldState.homeLat = state.userPos.lat;
         state.goldState.homeLng = state.userPos.lng;
       }
-      const pt = goldenPoint(state.goldState.homeLat, state.goldState.homeLng, state.goldState.step, state.goldRadius);
+      const goldStep = state.goldState.step;
+      const pt = goldenPoint(state.goldState.homeLat, state.goldState.homeLng, goldStep, state.goldRadius);
       target = { lat: pt.lat, lng: pt.lng };
-      protoLabel = `GOLDEN #${state.goldState.step + 1}`;
+      protoLabel = `GOLDEN #${goldStep + 1}`;
+      showGoldenReadout(goldStep, pt.angle, pt.dist, state.goldRadius, pt.lat, pt.lng);
       state.goldState.step++;
       saveState();
       updateGoldRadar();
