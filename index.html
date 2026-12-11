@@ -3,11 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>Nullpoint Protocol</title>
+<title>NULLPOINT_PROTOCOLS</title>
 <meta name="theme-color" content="#0a0800">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: 'VT323', 'Courier New', monospace; }
@@ -105,11 +107,16 @@ body { animation: crt-flicker 10s infinite; }
 .header h1 {
   font-size: 18px;
   letter-spacing: 4px;
+  white-space: nowrap;
+  min-width: 0;
   color: var(--accent);
   text-shadow: 0 0 15px var(--glow);
 }
 .header .sys-status {
   font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: 8px;
   color: var(--text2);
   letter-spacing: 1px;
 }
@@ -576,6 +583,17 @@ input, textarea {
 }
 .reset-link:active { opacity: 1; }
 
+/* Abandon reason picker */
+.ar-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ar-chip { padding: 8px 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text2); font-size: 14px; letter-spacing: 1px; cursor: pointer; }
+.ar-chip.active { border-color: var(--accent); background: var(--accent); color: var(--bg); }
+.ar-note { width: 100%; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); color: var(--accent); font-size: 15px; outline: none; }
+.ar-note:focus { border-color: var(--accent); }
+.ar-note::placeholder { color: var(--dim); }
+.log-entry { flex-wrap: wrap; row-gap: 2px; }
+.log-entry .log-reason { flex-basis: 100%; font-size: 10px; color: var(--text2); opacity: 0.8; }
+.log-entry .log-reason b { color: var(--accent); font-weight: normal; }
+
 /* Terminal confirm dialog */
 .tc-overlay { position: fixed; inset: 0; background: rgba(10,8,0,0.88); display: none; align-items: center; justify-content: center; z-index: 10000; padding: 24px; }
 .tc-overlay.visible { display: flex; }
@@ -597,7 +615,7 @@ input, textarea {
 
   <!-- HEADER -->
   <div class="header">
-    <h1 class="glow">NULLPOINT_</h1>
+    <h1 class="glow">NULLPOINT_PROTOCOLS</h1>
     <div class="sys-status"><span class="online-dot"></span>SYSTEM ONLINE</div>
   </div>
 
@@ -707,6 +725,7 @@ input, textarea {
   <!-- MISSION LOG -->
   <button class="log-toggle" id="log-toggle">MISSION LOG</button>
   <div class="mission-log" id="mission-log"></div>
+  <button class="log-toggle" id="export-log" style="display:none;font-size:10px;margin-top:4px">EXPORT LOG (CSV)</button>
   <button class="log-toggle" id="clear-log" style="display:none;font-size:10px;margin-top:4px;color:#ff4444;border-color:#ff4444">CLEAR LOG</button>
 
 </div>
@@ -717,7 +736,7 @@ input, textarea {
     <div class="share-title" id="share-title">NULLPOINT REACHED</div>
     <div class="share-mission" id="share-num">MISSION #001</div>
     <div class="share-details" id="share-details"></div>
-    <div class="share-channel">antiparti</div>
+    <div class="share-channel">nullpoint_protocols</div>
     <button class="share-dismiss" id="share-dismiss">DISMISS</button>
   </div>
 </div>
@@ -731,6 +750,26 @@ input, textarea {
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="confirm-btn glow" id="trail-save" style="flex:1;font-size:11px">SAVE PNG</button>
       <button class="share-dismiss" id="trail-dismiss" style="flex:1">DISMISS</button>
+    </div>
+  </div>
+</div>
+
+<!-- ABANDON REASON DIALOG -->
+<div class="tc-overlay" id="ar-overlay">
+  <div class="tc-box">
+    <div class="tc-title">WHY ABANDONED?</div>
+    <div class="tc-msg">Logged on this phone only. Helps spot where the generator fails.</div>
+    <div class="ar-chips" id="ar-chips">
+      <button class="ar-chip" data-reason="water">WATER</button>
+      <button class="ar-chip" data-reason="gated">GATED / PRIVATE</button>
+      <button class="ar-chip" data-reason="no-road">NO ROAD</button>
+      <button class="ar-chip" data-reason="unsafe">UNSAFE</button>
+      <button class="ar-chip" data-reason="gave-up">GAVE UP</button>
+    </div>
+    <input class="ar-note" id="ar-note" type="text" maxlength="80" placeholder="note (optional)" autocomplete="off">
+    <div class="tc-btns">
+      <button id="ar-skip">SKIP</button>
+      <button class="tc-ok" id="ar-save">LOG IT</button>
     </div>
   </div>
 </div>
@@ -755,6 +794,35 @@ input, textarea {
 // ============================================================
 // TERMINAL CONFIRM DIALOG (replaces browser prompt/confirm)
 // ============================================================
+var REASON_LABELS = { 'water': 'WATER', 'gated': 'GATED / PRIVATE', 'no-road': 'NO ROAD', 'unsafe': 'UNSAFE', 'gave-up': 'GAVE UP' };
+
+function pickAbandonReason() {
+  return new Promise(resolve => {
+    const ov = document.getElementById('ar-overlay');
+    const chips = [...document.querySelectorAll('#ar-chips .ar-chip')];
+    const note = document.getElementById('ar-note');
+    let reason = null;
+    chips.forEach(c => {
+      c.classList.remove('active');
+      c.onclick = () => {
+        const on = !c.classList.contains('active');
+        chips.forEach(x => x.classList.remove('active'));
+        if (on) c.classList.add('active');
+        reason = on ? c.dataset.reason : null;
+      };
+    });
+    note.value = '';
+    ov.classList.add('visible');
+    function close(result) {
+      ov.classList.remove('visible');
+      note.blur();
+      resolve(result);
+    }
+    document.getElementById('ar-skip').onclick = () => close({ reason: null, note: '' });
+    document.getElementById('ar-save').onclick = () => close({ reason, note: note.value.trim() });
+  });
+}
+
 function termConfirm({ title, msg, withCode }) {
   return new Promise(resolve => {
     const ov = document.getElementById('tc-overlay');
@@ -1167,11 +1235,12 @@ function showGoldenReadout(step, angle, dist, radius, lat, lng) {
 // ============================================================
 // PROTOCOL SELECTOR
 // ============================================================
-function selectProtocol(proto, force) {
+function selectProtocol(proto, force, abandonInfo) {
   // Block switching during active mission unless confirmed
   if (state.activeMission && !force) {
     termConfirm({ title: 'ABORT MISSION?', msg: 'Current mission will be logged as ABANDONED.', withCode: true })
-      .then(ok => { if (ok) selectProtocol(proto, 'abandon'); });
+      .then(ok => ok ? pickAbandonReason() : null)
+      .then(r => { if (r) selectProtocol(proto, 'abandon', r); });
     return;
   }
   if (state.activeMission && force === 'abandon') {
@@ -1184,6 +1253,8 @@ function selectProtocol(proto, force) {
       dist: state.userPos ? haversine(state.userPos.lat, state.userPos.lng, m.target.lat, m.target.lng) : null,
       elapsed: Math.round((Date.now() - m.startTime) / 60000),
       status: 'abandoned',
+      reason: abandonInfo ? abandonInfo.reason : null,
+      note: abandonInfo ? abandonInfo.note : '',
       timestamp: Date.now()
     });
     state.activeMission = null;
@@ -1582,8 +1653,7 @@ function renderGhostTrail(trail, missionInfo) {
   // Branding
   ctx.fillStyle = 'rgba(255,176,0,0.3)';
   ctx.font = '10px Courier New';
-  ctx.fillText('NULLPOINT_', 10, H - 24);
-  ctx.fillText('antiparti', 10, H - 12);
+  ctx.fillText('NULLPOINT_PROTOCOLS', 10, H - 12);
 
   // Stats
   const totalDist = missionInfo ? haversine(missionInfo.startPos.lat, missionInfo.startPos.lng, missionInfo.target.lat, missionInfo.target.lng).toFixed(1) : '?';
@@ -1611,11 +1681,63 @@ document.getElementById('trail-dismiss').addEventListener('click', () => {
 // MISSION LOG
 // ============================================================
 var logOpen = false;
+function updateLogButtons() {
+  const show = (logOpen && state.log.length > 0) ? 'block' : 'none';
+  document.getElementById('clear-log').style.display = show;
+  document.getElementById('export-log').style.display = show;
+}
+
 document.getElementById('log-toggle').addEventListener('click', () => {
   logOpen = !logOpen;
   document.getElementById('mission-log').classList.toggle('visible', logOpen);
   document.getElementById('log-toggle').textContent = logOpen ? 'HIDE LOG' : 'MISSION LOG';
-  document.getElementById('clear-log').style.display = (logOpen && state.log.length > 0) ? 'block' : 'none';
+  updateLogButtons();
+});
+
+
+function logToCSV() {
+  const esc = v => {
+    const t = v === null || v === undefined ? '' : String(v);
+    return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const header = ['mission', 'date', 'time', 'protocol', 'status', 'reason', 'note', 'dist_km', 'elapsed_min', 'target_lat', 'target_lng'];
+  const rows = state.log.map(m => {
+    const d = new Date(m.timestamp);
+    const pad = n => String(n).padStart(2, '0');
+    return [
+      missionId(m.id),
+      `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,
+      `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      m.protocol,
+      m.status,
+      m.reason || '',
+      m.note || '',
+      m.dist != null ? m.dist.toFixed(2) : '',
+      m.elapsed != null ? m.elapsed : '',
+      m.target ? m.target.lat.toFixed(6) : '',
+      m.target ? m.target.lng.toFixed(6) : ''
+    ].map(esc).join(',');
+  });
+  return [header.join(','), ...rows].join('\n');
+}
+
+document.getElementById('export-log').addEventListener('click', async () => {
+  const d = new Date();
+  const name = `nullpoint-log-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.csv`;
+  const file = new File([logToCSV()], name, { type: 'text/csv' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'NULLPOINT_PROTOCOLS mission log' });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 document.getElementById('clear-log').addEventListener('click', async () => {
@@ -1627,12 +1749,17 @@ document.getElementById('clear-log').addEventListener('click', async () => {
     localStorage.setItem('wp_missions', '0');
     renderLog();
     updateMissionCounter();
-    document.getElementById('clear-log').style.display = 'none';
+    updateLogButtons();
   }
 });
 
+function escapeHTML(t) {
+  return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function renderLog() {
   const el = document.getElementById('mission-log');
+  if (typeof updateLogButtons === 'function' && document.getElementById('export-log')) updateLogButtons();
   if (state.log.length === 0) {
     el.innerHTML = '<div style="text-align:center;font-size:11px;color:var(--text2);padding:12px">No missions recorded</div>';
     return;
@@ -1646,6 +1773,7 @@ function renderLog() {
       <span style="font-size:10px">${dateStr}</span>
       <span style="font-size:10px">${m.dist ? m.dist.toFixed(1)+'km' : ''}</span>
       <span class="log-status ${m.status}">${m.status.toUpperCase()}</span>
+      ${(m.reason || m.note) ? `<div class="log-reason">${m.reason ? '<b>' + (REASON_LABELS[m.reason] || m.reason) + '</b>' : ''}${m.reason && m.note ? ' · ' : ''}${m.note ? escapeHTML(m.note) : ''}</div>` : ''}
     </div>`;
   }).join('');
 }
