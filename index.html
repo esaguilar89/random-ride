@@ -1173,7 +1173,7 @@ const state = {
   goldState: JSON.parse(localStorage.getItem('goldState') || '{"step":0,"homeLat":null,"homeLng":null}'),
   goldRadius: 10,
   log: JSON.parse(localStorage.getItem('wp_log') || '[]'),
-  activeMission: null
+  activeMission: (function () { try { return JSON.parse(localStorage.getItem('wp_active') || 'null'); } catch (e) { return null; } })()
 };
 
 function saveState() {
@@ -1183,6 +1183,20 @@ function saveState() {
   localStorage.setItem('fibState', JSON.stringify(state.fibState));
   localStorage.setItem('goldState', JSON.stringify(state.goldState));
   localStorage.setItem('wp_log', JSON.stringify(state.log));
+  saveActiveMission();
+}
+
+// Active mission survives the app being closed in the background
+function saveActiveMission() {
+  try {
+    if (state.activeMission) localStorage.setItem('wp_active', JSON.stringify(state.activeMission));
+    else localStorage.removeItem('wp_active');
+  } catch (e) {}
+}
+var lastActiveSave = 0;
+function saveActiveMissionThrottled() {
+  const now = Date.now();
+  if (now - lastActiveSave > 5000) { lastActiveSave = now; saveActiveMission(); }
 }
 
 function missionId(n) { return '#' + String(n).padStart(3, '0'); }
@@ -1202,7 +1216,9 @@ function updateHashDate() {
 updateHashDate();
 
 // Generic animated readout
+var lastReadout = null;
 function showReadout(panelId, lines) {
+  lastReadout = { panelId, lines };
   const panel = document.getElementById(panelId);
   panel.innerHTML = '';
   panel.classList.add('visible');
@@ -1260,16 +1276,7 @@ function showGoldenReadout(step, angle, dist, radius, lat, lng) {
 // ============================================================
 // PROTOCOL SELECTOR
 // ============================================================
-function selectProtocol(proto, force, abandonInfo) {
-  // Block switching during active mission unless confirmed
-  if (state.activeMission && !force) {
-    termConfirm({ title: 'ABORT MISSION?', msg: 'Current mission will be logged as ABANDONED.', withCode: true })
-      .then(ok => ok ? pickAbandonReason() : null)
-      .then(r => { if (r) selectProtocol(proto, 'abandon', r); });
-    return;
-  }
-  if (state.activeMission && force === 'abandon') {
-    // Log as abandoned
+function abandonActiveMission(abandonInfo) {
     const m = state.activeMission;
     state.log.unshift({
       id: m.id,
@@ -1297,6 +1304,18 @@ function selectProtocol(proto, force, abandonInfo) {
     document.getElementById('gold-readout').classList.remove('visible');
     saveState();
     renderLog();
+}
+
+function selectProtocol(proto, force, abandonInfo) {
+  // Block switching during active mission unless confirmed
+  if (state.activeMission && !force) {
+    termConfirm({ title: 'ABORT MISSION?', msg: 'Current mission will be logged as ABANDONED.', withCode: true })
+      .then(ok => ok ? pickAbandonReason() : null)
+      .then(r => { if (r) selectProtocol(proto, 'abandon', r); });
+    return;
+  }
+  if (state.activeMission && force === 'abandon') {
+    abandonActiveMission(abandonInfo);
   }
 
   state.protocol = proto;
@@ -1319,7 +1338,7 @@ document.querySelectorAll('.proto-btn').forEach(btn => {
 });
 
 // Init protocol
-selectProtocol(state.protocol);
+selectProtocol(state.protocol, 'startup');
 
 // ============================================================
 // LOTTO DRAW SELECTOR
@@ -1374,7 +1393,29 @@ updateGoldRadar();
 // ============================================================
 // ENGAGE — MAIN ACTION
 // ============================================================
-document.getElementById('engage-btn').addEventListener('click', async () => {
+document.getElementById('engage-btn').addEventListener('click', () => {
+  if (state.activeMission) {
+    termConfirm({ title: 'ABORT MISSION?', msg: 'Current mission will be logged as ABANDONED and a new one generated.', withCode: true })
+      .then(ok => ok ? pickAbandonReason() : null)
+      .then(r => { if (r) { abandonActiveMission(r); runEngage(); } });
+    return;
+  }
+  runEngage();
+});
+
+function startMissionWatch() {
+  if (state.watchId) navigator.geolocation.clearWatch(state.watchId);
+  state.watchId = startWatch(p => {
+    state.userPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    if (state.activeMission && state.activeMission.trail) {
+      state.activeMission.trail.push({ lat: state.userPos.lat, lng: state.userPos.lng });
+      saveActiveMissionThrottled();
+    }
+    if (state.target) updateCompass(state.userPos.lat, state.userPos.lng, state.target.lat, state.target.lng);
+  });
+}
+
+async function runEngage() {
   const btn = document.getElementById('engage-btn');
   btn.disabled = true;
   btn.classList.add('locating');
@@ -1443,7 +1484,8 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
       target: target,
       startTime: Date.now(),
       startPos: { ...state.userPos },
-      trail: [{ lat: state.userPos.lat, lng: state.userPos.lng }]
+      trail: [{ lat: state.userPos.lat, lng: state.userPos.lng }],
+      readout: lastReadout
     };
     saveState();
     updateMissionCounter();
@@ -1466,14 +1508,7 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
     scrambleElement(btn, 'NEW MISSION', 300);
 
     // Start watching
-    if (state.watchId) navigator.geolocation.clearWatch(state.watchId);
-    state.watchId = startWatch(p => {
-      state.userPos = { lat: p.coords.latitude, lng: p.coords.longitude };
-      if (state.activeMission && state.activeMission.trail) {
-        state.activeMission.trail.push({ lat: state.userPos.lat, lng: state.userPos.lng });
-      }
-      if (state.target) updateCompass(state.userPos.lat, state.userPos.lng, state.target.lat, state.target.lng);
-    });
+    startMissionWatch();
 
     if (navigator.vibrate) navigator.vibrate(100);
 
@@ -1483,7 +1518,7 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
   }
   btn.disabled = false;
   btn.classList.remove('locating');
-});
+}
 
 // ============================================================
 // MAPS BUTTON
@@ -1533,13 +1568,13 @@ document.getElementById('confirm-btn').addEventListener('click', () => {
   // Reset mission state
   state.activeMission = null;
   state.target = null;
+  saveActiveMission();
   document.getElementById('arrival').classList.remove('visible');
   document.getElementById('compass').classList.remove('active-target');
   document.getElementById('arrow').classList.remove('visible');
   document.getElementById('compass-text').innerHTML = '<div class="compass-idle">MISSION<br>COMPLETE</div>';
   document.getElementById('target-info').innerHTML = '';
   document.getElementById('maps-btn').classList.remove('visible');
-  document.getElementById('dice-bar').classList.remove('visible');
 
   // Reset engage button
   const proto = state.protocol;
@@ -1587,6 +1622,7 @@ document.getElementById('close-btn').addEventListener('click', () => {
 
   state.activeMission = null;
   state.target = null;
+  saveActiveMission();
   document.getElementById('close-enough').style.display = 'none';
   document.getElementById('arrival').classList.remove('visible');
   document.getElementById('compass').classList.remove('active-target');
@@ -1594,7 +1630,6 @@ document.getElementById('close-btn').addEventListener('click', () => {
   document.getElementById('compass-text').innerHTML = '<div class="compass-idle">NULLPOINT<br>APPROACHED</div>';
   document.getElementById('target-info').innerHTML = '';
   document.getElementById('maps-btn').classList.remove('visible');
-  document.getElementById('dice-bar').classList.remove('visible');
 
   const proto = state.protocol;
   const label = proto === 'lotto' ? 'ENGAGE' : proto === 'fib' ? 'NEXT POINT' : 'NEXT SECTOR';
@@ -1845,6 +1880,34 @@ updateMissionCounter();
 
 // === SERVICE WORKER ===
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// ============================================================
+// RESUME MISSION AFTER THE APP WAS CLOSED
+// ============================================================
+function restoreActiveMission() {
+  const m = state.activeMission;
+  if (!m || !m.target) { state.activeMission = null; return; }
+  state.target = m.target;
+  const last = (m.trail && m.trail.length) ? m.trail[m.trail.length - 1] : m.startPos;
+  state.userPos = last ? { lat: last.lat, lng: last.lng } : null;
+
+  document.getElementById('compass').classList.add('active-target');
+  document.getElementById('arrow').classList.add('visible');
+  if (state.userPos) updateCompass(state.userPos.lat, state.userPos.lng, m.target.lat, m.target.lng);
+  document.getElementById('maps-btn').classList.add('visible');
+  document.getElementById('gps-status').textContent = 'MISSION ' + missionId(m.id) + ' RESUMED';
+  scrambleElement(document.getElementById('engage-btn'), 'NEW MISSION', 300);
+  if (m.readout && m.readout.panelId && document.getElementById(m.readout.panelId)) {
+    showReadout(m.readout.panelId, m.readout.lines);
+  }
+  startMissionWatch();
+}
+restoreActiveMission();
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveActiveMission();
+});
+window.addEventListener('pagehide', saveActiveMission);
 </script>
 
 </body>
