@@ -643,6 +643,13 @@ input, textarea {
   <div class="proto-config active" id="cfg-lotto">
     <div class="hash-date">DATE <span id="hash-date-val"></span></div>
     <div class="config-row">
+      <label>ORIGIN</label>
+      <div class="lotto-draws" id="hash-origin">
+        <button class="draw-btn" data-origin="anchor">CUBAO ANCHOR</button>
+        <button class="draw-btn" data-origin="here">FROM HERE</button>
+      </div>
+    </div>
+    <div class="config-row">
       <label>DRAW</label>
       <div class="lotto-draws" id="lotto-draws">
         <button class="draw-btn active" data-draw="6/42">6/42</button>
@@ -917,6 +924,19 @@ function isInWater(lat, lng) {
 }
 
 // 6D HASH — generates point relative to current position within 1–10 km (straight line)
+// Fixed public origin for the 6D Hash (Smart Araneta Coliseum, Cubao)
+var CUBAO_ANCHOR = { lat: 14.620556, lng: 121.053333, name: 'CUBAO ANCHOR' };
+
+function setHashOrigin(o) {
+  state.hashOrigin = o;
+  document.querySelectorAll('#hash-origin .draw-btn').forEach(b => b.classList.toggle('active', b.dataset.origin === o));
+}
+
+// Date in Manila time (YYYY-MM-DD), whatever timezone the phone is set to
+function manilaDate(d) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+
 function geohashCoords(dateString, lottoString, userLat, userLng) {
   const input = dateString + '-' + lottoString;
   const hash = md5(input);
@@ -1085,8 +1105,10 @@ function fibPoint(homeLat, homeLng, step) {
   const baseAngle = step * GOLDEN_ANGLE;
   const jitterAngle = (Math.random() - 0.5) * 60;
   const angle = baseAngle + jitterAngle;
+  // Always farther than the previous step: random position inside this step's band only
   const baseDist = fibDistance(step);
-  const dist = baseDist * (0.7 + Math.random() * 0.6);
+  const nextDist = fibDistance(step + 1);
+  const dist = baseDist + Math.random() * (nextDist - baseDist);
   const p = destPoint(homeLat, homeLng, ((angle % 360) + 360) % 360, dist);
   if (isInWater(p.lat, p.lng)) {
     const p2 = destPoint(homeLat, homeLng, ((angle + 15) % 360 + 360) % 360, dist);
@@ -1142,6 +1164,7 @@ function updateCompass(userLat, userLng, targetLat, targetLng) {
 // ============================================================
 const state = {
   protocol: localStorage.getItem('wp_protocol') || 'lotto',
+  hashOrigin: localStorage.getItem('wp_hash_origin') || 'anchor',
   missionCount: parseInt(localStorage.getItem('wp_missions') || '0'),
   target: null,
   userPos: null,
@@ -1155,6 +1178,7 @@ const state = {
 
 function saveState() {
   localStorage.setItem('wp_protocol', state.protocol);
+  localStorage.setItem('wp_hash_origin', state.hashOrigin);
   localStorage.setItem('wp_missions', state.missionCount);
   localStorage.setItem('fibState', JSON.stringify(state.fibState));
   localStorage.setItem('goldState', JSON.stringify(state.goldState));
@@ -1171,7 +1195,7 @@ function updateMissionCounter() {
 // Update 6D Hash date display
 function updateHashDate() {
   const d = new Date();
-  const ds = d.toISOString().split('T')[0].replace(/-/g, '.');
+  const ds = manilaDate(d).replace(/-/g, '.');
   const el = document.getElementById('hash-date-val');
   if (el) el.textContent = ds;
 }
@@ -1193,8 +1217,9 @@ function showReadout(panelId, lines) {
 }
 
 // 6D Hash readout
-function showHashReadout(input, hash, angle, dist, lat, lng) {
+function showHashReadout(input, hash, angle, dist, lat, lng, origin) {
   showReadout('hash-readout', [
+    { label: 'ORIGIN', value: origin },
     { label: 'INPUT ', value: input },
     { label: 'MD5   ', value: hash },
     { label: 'ANGLE ', value: angle.toFixed(1) + '°' },
@@ -1300,6 +1325,16 @@ selectProtocol(state.protocol);
 // LOTTO DRAW SELECTOR
 // ============================================================
 let selectedDraw = '6/42';
+document.querySelectorAll('#hash-origin .draw-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (state.activeMission) return;
+    setHashOrigin(btn.dataset.origin);
+    saveState();
+    document.getElementById('hash-readout').classList.remove('visible');
+  });
+});
+setHashOrigin(state.hashOrigin);
+
 document.querySelectorAll('#lotto-draws .draw-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('#lotto-draws .draw-btn').forEach(b => b.classList.remove('active'));
@@ -1360,12 +1395,15 @@ document.getElementById('engage-btn').addEventListener('click', async () => {
         scrambleElement(btn, 'ENGAGE', 300);
         return;
       }
-      const today = new Date().toISOString().split('T')[0];
+      const today = manilaDate(new Date());
       const lottoStr = balls.sort((a,b) => a-b).join('-');
-      const result = geohashCoords(today, lottoStr, state.userPos.lat, state.userPos.lng);
+      const useAnchor = state.hashOrigin !== 'here';
+      const oLat = useAnchor ? CUBAO_ANCHOR.lat : state.userPos.lat;
+      const oLng = useAnchor ? CUBAO_ANCHOR.lng : state.userPos.lng;
+      const result = geohashCoords(today, lottoStr, oLat, oLng);
       target = { lat: result.lat, lng: result.lng };
-      protoLabel = `6D ${selectedDraw}`;
-      showHashReadout(result.input, result.hash, result.angle, result.dist, result.lat, result.lng);
+      protoLabel = `6D ${selectedDraw}` + (useAnchor ? '' : ' HERE');
+      showHashReadout(result.input, result.hash, result.angle, result.dist, result.lat, result.lng, useAnchor ? CUBAO_ANCHOR.name : 'FROM HERE');
 
     } else if (state.protocol === 'fib') {
       if (!state.fibState.homeLat) {
