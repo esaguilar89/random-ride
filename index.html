@@ -143,6 +143,26 @@ body { animation: crt-flicker 10s infinite; }
   display: flex;
   gap: 4px;
 }
+.protocol-selector.collapsed { display: none; }
+.proto-current {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--accent);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.proto-current .proto-symbol { width: 24px; height: 24px; flex-shrink: 0; }
+.proto-current .proto-symbol svg { width: 100%; height: 100%; stroke: var(--accent); fill: none; }
+.proto-current .proto-symbol svg .dot { fill: var(--accent); stroke: none; }
+.proto-current .pc-text { flex: 1; display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
+.proto-current .pc-num { font-size: 12px; color: var(--text2); letter-spacing: 1px; }
+.proto-current .pc-name { font-size: 18px; color: var(--accent); letter-spacing: 2px; text-shadow: 0 0 8px var(--glow); }
+.proto-current .pc-change { font-size: 13px; color: var(--text2); letter-spacing: 1px; flex-shrink: 0; }
 .proto-btn {
   flex: 1;
   padding: 8px 4px 6px;
@@ -621,7 +641,12 @@ input, textarea {
 
   <!-- PROTOCOL SELECTOR -->
   <div class="section-label">SELECT INSTRUCTION</div>
-  <div class="protocol-selector" id="proto-sel">
+  <button class="proto-current" id="proto-current" aria-expanded="false">
+    <span class="proto-symbol" id="pc-symbol"></span>
+    <span class="pc-text"><span class="pc-num" id="pc-num"></span><span class="pc-name" id="pc-name"></span></span>
+    <span class="pc-change" id="pc-change">[CHANGE]</span>
+  </button>
+  <div class="protocol-selector collapsed" id="proto-sel">
     <button class="proto-btn active" data-proto="lotto">
       <span class="proto-symbol"><svg viewBox="0 0 24 24" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><circle cx="8" cy="7" r="1.2" class="dot"/><circle cx="16" cy="9" r="1.2" class="dot"/><circle cx="6" cy="15" r="1.2" class="dot"/><circle cx="17" cy="17" r="1.2" class="dot"/><circle cx="11" cy="19" r="1.2" class="dot"/><circle cx="19" cy="6" r="1.2" class="dot"/></svg></span>
       <span class="proto-name">6D HASH</span>
@@ -1321,6 +1346,8 @@ function selectProtocol(proto, force, abandonInfo) {
   state.protocol = proto;
   saveState();
   document.querySelectorAll('.proto-btn').forEach(b => b.classList.toggle('active', b.dataset.proto === proto));
+  updateProtoCurrent(proto);
+  setProtoMenu(false);
   document.querySelectorAll('.proto-config').forEach(c => c.classList.toggle('active', c.id === `cfg-${proto}`));
 
   // Re-render log on every tab switch
@@ -1333,8 +1360,36 @@ function selectProtocol(proto, force, abandonInfo) {
   else if (proto === 'golden') scrambleElement(btn, 'NEXT SECTOR', 300);
 }
 
+var PROTO_INFO = {
+  lotto:  { num: 'PROTOCOL_1', name: '6D HASH' },
+  fib:    { num: 'PROTOCOL_2', name: 'FIBONACCI' },
+  golden: { num: 'PROTOCOL_3', name: 'GOLDEN RATIO' }
+};
+
+function updateProtoCurrent(proto) {
+  const info = PROTO_INFO[proto];
+  const src = document.querySelector(`.proto-btn[data-proto="${proto}"] .proto-symbol`);
+  document.getElementById('pc-symbol').innerHTML = src ? src.innerHTML : '';
+  document.getElementById('pc-num').textContent = info.num;
+  document.getElementById('pc-name').textContent = info.name;
+}
+
+function setProtoMenu(open) {
+  document.getElementById('proto-sel').classList.toggle('collapsed', !open);
+  document.getElementById('pc-change').textContent = open ? '[CLOSE]' : '[CHANGE]';
+  document.getElementById('proto-current').setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+document.getElementById('proto-current').addEventListener('click', () => {
+  const isOpen = !document.getElementById('proto-sel').classList.contains('collapsed');
+  setProtoMenu(!isOpen);
+});
+
 document.querySelectorAll('.proto-btn').forEach(btn => {
-  btn.addEventListener('click', () => selectProtocol(btn.dataset.proto));
+  btn.addEventListener('click', () => {
+    if (btn.dataset.proto === state.protocol) { setProtoMenu(false); return; }
+    selectProtocol(btn.dataset.proto);
+  });
 });
 
 // Init protocol
