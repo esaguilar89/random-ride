@@ -1,4 +1,4 @@
-const CACHE = 'nullpoint-v14';
+const CACHE = 'nullpoint-v15';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
