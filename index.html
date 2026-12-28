@@ -2443,4 +2443,156 @@ function renderGhostTrail(trail, missionInfo) {
 document.getElementById('trail-save').addEventListener('click', () => {
   const canvas = document.getElementById('trail-canvas');
   const link = document.createElement('a');
-  link.download = `ghosttrail-${Date.now()
+  link.download = `ghosttrail-${Date.now()}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
+
+document.getElementById('trail-dismiss').addEventListener('click', () => {
+  document.getElementById('trail-overlay').classList.remove('visible');
+});
+
+// ============================================================
+
+// ============================================================
+// MISSION LOG
+// ============================================================
+var logOpen = false;
+function updateLogButtons() {
+  const show = (logOpen && state.log.length > 0) ? 'block' : 'none';
+  document.getElementById('clear-log').style.display = show;
+  document.getElementById('export-log').style.display = show;
+}
+
+document.getElementById('log-toggle').addEventListener('click', () => {
+  logOpen = !logOpen;
+  document.getElementById('mission-log').classList.toggle('visible', logOpen);
+  document.getElementById('log-toggle').textContent = logOpen ? 'HIDE LOG' : 'MISSION LOG';
+  updateLogButtons();
+});
+
+
+function logToCSV() {
+  const esc = v => {
+    const t = v === null || v === undefined ? '' : String(v);
+    return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const header = ['mission', 'date', 'time', 'protocol', 'status', 'reason', 'note', 'dist_km', 'elapsed_min', 'target_lat', 'target_lng'];
+  const rows = state.log.map(m => {
+    const d = new Date(m.timestamp);
+    const pad = n => String(n).padStart(2, '0');
+    return [
+      missionId(m.id),
+      `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,
+      `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      m.protocol,
+      m.status,
+      m.reason || '',
+      m.note || '',
+      m.dist != null ? m.dist.toFixed(2) : '',
+      m.elapsed != null ? m.elapsed : '',
+      m.target ? m.target.lat.toFixed(6) : '',
+      m.target ? m.target.lng.toFixed(6) : ''
+    ].map(esc).join(',');
+  });
+  return [header.join(','), ...rows].join('\n');
+}
+
+document.getElementById('export-log').addEventListener('click', async () => {
+  const d = new Date();
+  const name = `nullpoint-log-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.csv`;
+  const file = new File([logToCSV()], name, { type: 'text/csv' });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'NULLPOINT_PROTOCOLS mission log' });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+document.getElementById('clear-log').addEventListener('click', async () => {
+  const ok = await termConfirm({ title: 'CLEAR LOG?', msg: 'All mission logs will be erased.', withCode: true });
+  if (ok) {
+    state.log = [];
+    state.missionCount = 0;
+    localStorage.setItem('wp_log', '[]');
+    localStorage.setItem('wp_missions', '0');
+    renderLog();
+    updateMissionCounter();
+    updateLogButtons();
+  }
+});
+
+function escapeHTML(t) {
+  return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderLog() {
+  const el = document.getElementById('mission-log');
+  if (typeof updateLogButtons === 'function' && document.getElementById('export-log')) updateLogButtons();
+  if (state.log.length === 0) {
+    el.innerHTML = '<div style="text-align:center;font-size:11px;color:var(--text2);padding:12px">No missions recorded</div>';
+    return;
+  }
+  el.innerHTML = state.log.slice(0, 20).map(m => {
+    const date = new Date(m.timestamp);
+    const dateStr = `${date.getMonth()+1}/${date.getDate()}`;
+    return `<div class="log-entry">
+      <span class="log-id">${missionId(m.id)}</span>
+      <span class="log-proto">${m.protocol}</span>
+      <span style="font-size:10px">${dateStr}</span>
+      <span style="font-size:10px">${m.dist ? m.dist.toFixed(1)+'km' : ''}</span>
+      <span class="log-status ${m.status}">${m.status.toUpperCase()}</span>
+      ${(m.reason || m.note) ? `<div class="log-reason">${m.reason ? '<b>' + (REASON_LABELS[m.reason] || m.reason) + '</b>' : ''}${m.reason && m.note ? ' · ' : ''}${m.note ? escapeHTML(m.note) : ''}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+renderLog();
+
+// ============================================================
+// RESETS
+// ============================================================
+// ============================================================
+// INIT
+// ============================================================
+updateMissionCounter();
+
+
+
+// === SERVICE WORKER ===
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// ============================================================
+// RESUME MISSION AFTER THE APP WAS CLOSED
+// ============================================================
+function restoreActiveMission() {
+  const m = state.activeMission;
+  if (!m || (!m.target && m.mode !== 'walk')) { state.activeMission = null; saveActiveMission(); return; }
+  state.target = m.target;
+  const last = (m.trail && m.trail.length) ? m.trail[m.trail.length - 1] : m.startPos;
+  state.userPos = last ? { lat: last.lat, lng: last.lng } : null;
+  document.getElementById('gps-status').textContent = 'MISSION ' + missionId(m.id) + ' RESUMED';
+  scrambleElement(document.getElementById('engage-btn'), 'NEW MISSION', 300);
+  if (m.readout && m.readout.panelId && document.getElementById(m.readout.panelId)) {
+    showReadout(m.readout.panelId, m.readout.lines);
+  }
+  applyMissionUI(m);
+  startMissionWatch();
+}
+restoreActiveMission();
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveActiveMission();
+});
+window.addEventListener('pagehide', saveActiveMission);
+</script>
+
+</body>
+</html>
